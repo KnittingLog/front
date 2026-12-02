@@ -9,7 +9,7 @@ import { membersOf, useStore } from '../../store/AppStore';
 import { colors, fonts } from '../../theme';
 import { KnitLog, Project } from '../../types';
 import { showAlert } from '../../utils/alert';
-import { clockTime, duration, fullDate, relative } from '../../utils/format';
+import { clockTime, duration, fullDate } from '../../utils/format';
 
 /** 프로젝트 앨범: 기록을 한 장씩 사진·작업 일자·시간·문구·댓글로 보고, 양옆 화살표로 넘긴다 */
 export default function AlbumScreen() {
@@ -98,7 +98,7 @@ export default function AlbumScreen() {
               {page + 1} / {total}
             </Text>
 
-            <Comments log={log} />
+            <CommentInput log={log} />
           </>
         )}
       </ScrollView>
@@ -123,8 +123,14 @@ function Arrow({ dir, disabled, onPress }: { dir: 'back' | 'forward'; disabled: 
 
 /** 앨범 한 장: 사진을 끼운 종이 위에 작업 일자·시간과 기록한 문구 */
 function AlbumPage({ log, project, showAuthor }: { log: KnitLog; project: Project; showAuthor: boolean }) {
-  const { state } = useStore();
+  const { state, actions } = useStore();
   const author = state.users[log.authorId];
+  const comments = log.comments.filter((c) => !state.hiddenIds.includes(c.authorId));
+
+  // 댓글·반응은 기록마다 따로 받아 온다
+  useEffect(() => {
+    actions.loadLogSocial(log.id);
+  }, [actions, log.id]);
 
   return (
     <View style={styles.paper}>
@@ -156,6 +162,29 @@ function AlbumPage({ log, project, showAuthor }: { log: KnitLog; project: Projec
         )}
         <Text style={[styles.text, !log.text && styles.textEmpty]}>{log.text || '남긴 문구가 없어요'}</Text>
 
+        {/* 댓글은 기록 밑에 손글씨 메모처럼 붙인다 */}
+        {comments.length > 0 && (
+          <View style={styles.notes}>
+            {comments.map((c) => (
+              <Pressable
+                key={c.id}
+                onLongPress={() =>
+                  c.authorId === state.meId &&
+                  showAlert('댓글 삭제', '이 댓글을 삭제할까요?', [
+                    { text: '취소', style: 'cancel' },
+                    { text: '삭제', style: 'destructive', onPress: () => actions.deleteComment(log.id, c.id) },
+                  ])
+                }
+              >
+                <Text style={styles.note}>
+                  <Text style={styles.noteName}>{c.authorId === state.meId ? '나' : (state.users[c.authorId]?.name ?? '알 수 없음')}: </Text>
+                  {c.text}
+                </Text>
+              </Pressable>
+            ))}
+          </View>
+        )}
+
         {log.reactions.length > 0 && (
           <View style={styles.reactions}>
             {log.reactions.map((r) => (
@@ -171,17 +200,11 @@ function AlbumPage({ log, project, showAuthor }: { log: KnitLog; project: Projec
   );
 }
 
-/** 지금 펼친 기록의 댓글 */
-function Comments({ log }: { log: KnitLog }) {
+/** 지금 펼친 기록에 댓글 달기 */
+function CommentInput({ log }: { log: KnitLog }) {
   const { state, actions } = useStore();
   const [draft, setDraft] = useState('');
   const me = state.users[state.meId];
-  const comments = log.comments.filter((c) => !state.hiddenIds.includes(c.authorId));
-
-  // 댓글·반응은 기록마다 따로 받아 온다
-  useEffect(() => {
-    actions.loadLogSocial(log.id);
-  }, [actions, log.id]);
 
   const submit = () => {
     const text = draft.trim();
@@ -191,48 +214,18 @@ function Comments({ log }: { log: KnitLog }) {
   };
 
   return (
-    <View style={styles.comments}>
-      <Text style={styles.commentsTitle}>
-        댓글 <Text style={{ color: colors.primary }}>{comments.length}</Text>
-      </Text>
-      {comments.map((c) => {
-        const who = state.users[c.authorId];
-        return (
-          <Pressable
-            key={c.id}
-            style={styles.comment}
-            onLongPress={() =>
-              c.authorId === state.meId &&
-              showAlert('댓글 삭제', '이 댓글을 삭제할까요?', [
-                { text: '취소', style: 'cancel' },
-                { text: '삭제', style: 'destructive', onPress: () => actions.deleteComment(log.id, c.id) },
-              ])
-            }
-          >
-            <Avatar user={who} size={24} />
-            <View style={{ flex: 1 }}>
-              <Text style={styles.commentText}>
-                <Text style={{ fontWeight: '700' }}>{who?.name} </Text>
-                {c.text}
-              </Text>
-              {!!c.createdAt && <Text style={styles.commentTime}>{relative(c.createdAt)}</Text>}
-            </View>
-          </Pressable>
-        );
-      })}
-      <View style={styles.inputRow}>
-        <Avatar user={me} size={24} />
-        <TextInput
-          value={draft}
-          onChangeText={setDraft}
-          placeholder="댓글 달기..."
-          placeholderTextColor={colors.textMuted}
-          style={styles.input}
-          returnKeyType="send"
-          onSubmitEditing={submit}
-        />
-        <IconButton name="send-outline" size={18} color={draft.trim() ? colors.primary : colors.textMuted} onPress={submit} />
-      </View>
+    <View style={styles.inputRow}>
+      <Avatar user={me} size={24} />
+      <TextInput
+        value={draft}
+        onChangeText={setDraft}
+        placeholder="한마디 남기기..."
+        placeholderTextColor={colors.textMuted}
+        style={styles.input}
+        returnKeyType="send"
+        onSubmitEditing={submit}
+      />
+      <IconButton name="send-outline" size={18} color={draft.trim() ? colors.primary : colors.textMuted} onPress={submit} />
     </View>
   );
 }
@@ -296,8 +289,8 @@ const styles = StyleSheet.create({
   meta: { fontFamily: fonts.mono, fontSize: 12, color: colors.textSub, marginTop: 3 },
   author: { flexDirection: 'row', alignItems: 'center', gap: 5, marginTop: 8 },
   authorName: { fontSize: 12, fontWeight: '700', color: colors.textSub },
-  text: { fontSize: 16, lineHeight: 25, color: colors.text, marginTop: 12, textAlign: 'center', fontFamily: fonts.serif },
-  textEmpty: { color: colors.textMuted, fontSize: 14 },
+  text: { fontSize: 24, lineHeight: 30, color: colors.text, marginTop: 12, textAlign: 'center', fontFamily: fonts.hand },
+  textEmpty: { color: colors.textMuted, fontSize: 20 },
   reactions: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'center', gap: 6, marginTop: 12 },
   reaction: {
     flexDirection: 'row',
@@ -312,12 +305,10 @@ const styles = StyleSheet.create({
 
   pageNo: { marginTop: 16, textAlign: 'center', fontFamily: fonts.mono, fontSize: 13, color: colors.textSub, letterSpacing: 1 },
 
-  comments: { marginTop: 24, marginHorizontal: 12, paddingTop: 16, gap: 12, borderTopWidth: 1, borderTopColor: colors.border },
-  commentsTitle: { fontSize: 14, fontWeight: '700', color: colors.text },
-  comment: { flexDirection: 'row', gap: 8 },
-  commentText: { fontSize: 14, lineHeight: 20, color: colors.text },
-  commentTime: { fontSize: 11, color: colors.textMuted, marginTop: 2 },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8 },
+  notes: { alignSelf: 'stretch', marginTop: 14, paddingTop: 10, gap: 2, borderTopWidth: 1, borderStyle: 'dashed', borderTopColor: '#E6DACB' },
+  note: { fontFamily: fonts.hand, fontSize: 19, lineHeight: 23, color: '#6B5A4E' },
+  noteName: { color: colors.primary },
+  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20, marginHorizontal: 12 },
   input: {
     flex: 1,
     backgroundColor: colors.surface,

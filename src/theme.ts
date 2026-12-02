@@ -27,6 +27,8 @@ export const statusStyles = {
 export const fonts = {
   mono: Platform.select({ ios: 'Menlo', android: 'monospace', default: 'monospace' }),
   serif: Platform.select({ ios: 'Georgia', android: 'serif', default: 'serif' }),
+  /** 손글씨 (나눔펜). _layout에서 불러오고, 불러오기 전에는 기본 글꼴로 보인다 */
+  hand: 'NanumPenScript_400Regular',
 };
 
 export const radius = { sm: 10, md: 16, lg: 20, pill: 999 };
