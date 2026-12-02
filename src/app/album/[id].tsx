@@ -1,17 +1,16 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Button, EmptyState, IconButton } from '../../components/ui';
 import { membersOf, useStore } from '../../store/AppStore';
 import { colors, fonts } from '../../theme';
 import { KnitLog, Project } from '../../types';
-import { showAlert } from '../../utils/alert';
 import { clockTime, duration, fullDate } from '../../utils/format';
 
-/** 프로젝트 앨범: 기록을 한 장씩 사진·작업 일자·시간·문구·댓글로 보고, 양옆 화살표로 넘긴다 */
+/** 프로젝트 앨범 (조회 전용): 기록을 한 장씩 사진·작업 일자·시간·문구·댓글로 보고, 양옆 화살표로 넘긴다 */
 export default function AlbumScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
   const insets = useSafeAreaInsets();
@@ -67,7 +66,7 @@ export default function AlbumScreen() {
   const log = logs[page];
 
   return (
-    <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
+    <View style={styles.flex}>
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
         <IconButton name="chevron-back" size={24} color={colors.text} onPress={() => router.back()} />
         <Text style={styles.headerTitle} numberOfLines={1}>
@@ -79,7 +78,7 @@ export default function AlbumScreen() {
         </Pressable>
       </View>
 
-      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]} keyboardShouldPersistTaps="handled">
+      <ScrollView contentContainerStyle={[styles.content, { paddingBottom: insets.bottom + 40 }]}>
         {!log ? (
           <EmptyState
             emoji="📷"
@@ -98,11 +97,10 @@ export default function AlbumScreen() {
               {page + 1} / {total}
             </Text>
 
-            <CommentInput log={log} />
           </>
         )}
       </ScrollView>
-    </KeyboardAvoidingView>
+    </View>
   );
 }
 
@@ -166,21 +164,10 @@ function AlbumPage({ log, project, showAuthor }: { log: KnitLog; project: Projec
         {comments.length > 0 && (
           <View style={styles.notes}>
             {comments.map((c) => (
-              <Pressable
-                key={c.id}
-                onLongPress={() =>
-                  c.authorId === state.meId &&
-                  showAlert('댓글 삭제', '이 댓글을 삭제할까요?', [
-                    { text: '취소', style: 'cancel' },
-                    { text: '삭제', style: 'destructive', onPress: () => actions.deleteComment(log.id, c.id) },
-                  ])
-                }
-              >
-                <Text style={styles.note}>
-                  <Text style={styles.noteName}>{c.authorId === state.meId ? '나' : (state.users[c.authorId]?.name ?? '알 수 없음')}: </Text>
-                  {c.text}
-                </Text>
-              </Pressable>
+              <Text key={c.id} style={styles.note}>
+                <Text style={styles.noteName}>{c.authorId === state.meId ? '나' : (state.users[c.authorId]?.name ?? '알 수 없음')}: </Text>
+                {c.text}
+              </Text>
             ))}
           </View>
         )}
@@ -196,36 +183,6 @@ function AlbumPage({ log, project, showAuthor }: { log: KnitLog; project: Projec
           </View>
         )}
       </View>
-    </View>
-  );
-}
-
-/** 지금 펼친 기록에 댓글 달기 */
-function CommentInput({ log }: { log: KnitLog }) {
-  const { state, actions } = useStore();
-  const [draft, setDraft] = useState('');
-  const me = state.users[state.meId];
-
-  const submit = () => {
-    const text = draft.trim();
-    if (!text) return;
-    actions.addComment(log.id, text);
-    setDraft('');
-  };
-
-  return (
-    <View style={styles.inputRow}>
-      <Avatar user={me} size={24} />
-      <TextInput
-        value={draft}
-        onChangeText={setDraft}
-        placeholder="한마디 남기기..."
-        placeholderTextColor={colors.textMuted}
-        style={styles.input}
-        returnKeyType="send"
-        onSubmitEditing={submit}
-      />
-      <IconButton name="send-outline" size={18} color={draft.trim() ? colors.primary : colors.textMuted} onPress={submit} />
     </View>
   );
 }
@@ -306,18 +263,6 @@ const styles = StyleSheet.create({
   pageNo: { marginTop: 16, textAlign: 'center', fontFamily: fonts.mono, fontSize: 13, color: colors.textSub, letterSpacing: 1 },
 
   notes: { alignSelf: 'stretch', marginTop: 14, paddingTop: 10, gap: 2, borderTopWidth: 1, borderStyle: 'dashed', borderTopColor: '#E6DACB' },
-  note: { fontFamily: fonts.hand, fontSize: 19, lineHeight: 23, color: '#6B5A4E' },
+  note: { textAlign: 'center', fontFamily: fonts.hand, fontSize: 19, lineHeight: 23, color: '#6B5A4E' },
   noteName: { color: colors.primary },
-  inputRow: { flexDirection: 'row', alignItems: 'center', gap: 8, marginTop: 20, marginHorizontal: 12 },
-  input: {
-    flex: 1,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 999,
-    paddingHorizontal: 14,
-    paddingVertical: 8,
-    fontSize: 14,
-    color: colors.text,
-  },
 });
