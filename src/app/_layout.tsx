@@ -19,6 +19,7 @@ function RootStack() {
         <Stack.Screen name="index" />
         <Stack.Screen name="mypage" />
         <Stack.Screen name="project/[id]" />
+        <Stack.Screen name="album/[id]" />
         <Stack.Screen name="project/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="user/[id]" />
