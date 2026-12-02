@@ -72,7 +72,7 @@ export interface Comment {
   id: string;
   authorId: string;
   text: string;
-  /** 게시글 댓글·기록 댓글 모두 서버가 작성 시각을 주지 않아, 방금 쓴 댓글에만 있다 */
+  /** 기록 댓글은 서버가 작성 시각을 주지 않아, 방금 쓴 댓글에만 있다 */
   createdAt?: string;
 }
 
@@ -95,17 +95,6 @@ export interface KnitLog {
   comments: Comment[];
   /** 반응·댓글을 서버에서 불러왔는지 */
   socialLoaded?: boolean;
-}
-
-/** 커뮤니티 게시글 (작품 자랑) */
-export interface Post {
-  id: string;
-  authorId: string;
-  text: string;
-  comments: Comment[];
-  /** 댓글을 서버에서 불러왔는지 */
-  commentsLoaded?: boolean;
-  createdAt: string;
 }
 
 /** 서버 신고 사유 코드 */
@@ -141,11 +130,6 @@ export interface RawState {
   projects: Project[];
   memberships: Membership[];
   logs: KnitLog[];
-  posts: Post[];
-  /** 피드 다음 페이지 커서. 더 없으면 null */
-  feedCursor: string | null;
-  /** 내가 좋아요한 게시글. 서버가 좋아요 목록을 주지 않아 기기에 기억해 둔다 */
-  likedPostIds: string[];
   /** 내가 차단한 유저 */
   blockedIds: string[];
   /** projectId → 내 타이머 */

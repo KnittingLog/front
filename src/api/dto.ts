@@ -149,27 +149,6 @@ export interface RecordReaction {
   emoji_code: EmojiCode;
 }
 
-export interface Post {
-  id: string;
-  author_id: string;
-  author_name: string;
-  body: string;
-  created_at: string;
-}
-
-export interface Feed {
-  items: Post[];
-  next_cursor: string | null;
-}
-
-export interface PostComment {
-  id: string;
-  post_id: string;
-  author_id: string;
-  author_name: string;
-  body: string;
-}
-
 export interface FriendRequest {
   id: string;
   sender_id: string;
@@ -180,9 +159,7 @@ export interface FriendRequest {
 export interface ReportInput {
   reason_code: ReasonCode;
   detail?: string | null;
-  /** 유저 신고와 게시글 신고 중 하나만 지정한다 */
   target_user_id?: string;
-  post_id?: string;
   block_target?: boolean;
 }
 

@@ -21,7 +21,6 @@ function RootStack() {
         <Stack.Screen name="project/[id]" />
         <Stack.Screen name="album/[id]" />
         <Stack.Screen name="project/new" options={{ presentation: 'modal' }} />
-        <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="user/[id]" />
         <Stack.Screen name="logs" />
       </Stack.Protected>

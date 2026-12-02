@@ -27,7 +27,6 @@ export const user = (userId: string) => api.get<dto.User>(`/users/${id(userId)}`
 export const myRecords = () => api.get<dto.KnitRecord[]>('/users/me/records');
 export const userRecords = (userId: string) => api.get<dto.KnitRecord[]>(`/users/${id(userId)}/records`);
 export const userStatistics = (userId: string) => api.get<dto.Statistics>(`/users/${id(userId)}/statistics`);
-export const userPosts = (userId: string) => api.get<dto.Post[]>(`/users/${id(userId)}/posts`);
 
 // ── 친구·차단 (FriendController, FriendRequestController, BlockController) ──
 export const friends = () => api.get<dto.User[]>('/friends');
@@ -114,15 +113,6 @@ export const react = (recordId: string, emoji: dto.EmojiCode) =>
   api.put<dto.RecordReaction>(`/records/${id(recordId)}/reactions/${emoji}`);
 export const unreact = (recordId: string, emoji: dto.EmojiCode) => api.delete<void>(`/records/${id(recordId)}/reactions/${emoji}`);
 
-// ── 피드 (CommunityController) ──
-export const feed = (cursor?: string, limit = 30) => api.get<dto.Feed>('/feed', { query: { limit, cursor } });
-export const createPost = (body: string) => api.post<dto.Post>('/posts', { body });
-export const deletePost = (postId: string) => api.delete<void>(`/posts/${id(postId)}`);
-export const postComments = (postId: string) => api.get<dto.PostComment[]>(`/posts/${id(postId)}/comments`);
-export const createPostComment = (postId: string, body: string) => api.post<dto.PostComment>(`/posts/${id(postId)}/comments`, { body });
-export const deletePostComment = (commentId: string) => api.delete<void>(`/post-comments/${id(commentId)}`);
-export const like = (postId: string) => api.put(`/posts/${id(postId)}/likes`);
-export const unlike = (postId: string) => api.delete<void>(`/posts/${id(postId)}/likes`);
 
 // ── 신고 (ReportController) ──
 export const report = (input: dto.ReportInput) => api.post('/reports', input);
