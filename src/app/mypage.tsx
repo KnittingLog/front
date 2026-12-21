@@ -241,6 +241,7 @@ export default function MyPageScreen() {
               ))}
             </View>
           )}
+          <MenuRow icon="key-outline" label="복구 코드 다시 받기" onPress={() => router.push('/recovery-code')} />
           <MenuRow icon="document-text-outline" label="약관 및 정책" onPress={() => router.push('/policy')} last />
         </View>
 
@@ -338,6 +339,9 @@ export default function MyPageScreen() {
             ])
           }
         />
+        <Text style={styles.withdraw} onPress={() => router.push('/withdraw')} accessibilityRole="link">
+          회원 탈퇴
+        </Text>
       </ScrollView>
     </View>
   );
@@ -423,6 +427,7 @@ const styles = StyleSheet.create({
   hintText: { fontSize: 11, color: colors.textMuted, marginTop: 10 },
   rowTitle: { fontSize: 15, fontWeight: '600', color: colors.text },
   rowDesc: { fontSize: 12, lineHeight: 17, color: colors.textSub, marginTop: 3 },
+  withdraw: { fontSize: 13, color: colors.textMuted, textAlign: 'center', marginTop: 20, textDecorationLine: 'underline' },
   menuRow: {
     flexDirection: 'row',
     alignItems: 'center',

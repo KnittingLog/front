@@ -13,6 +13,12 @@ export const register = (input: dto.Registration) =>
 export const login = (login_id: string, password: string) =>
   api.post<dto.Session>('/auth/login', { login_id, password }, { auth: false, timeoutMs: 30_000 });
 export const logout = (refresh_token: string) => api.post<void>('/auth/logout', { refresh_token });
+/** 복구 코드로 비밀번호를 새로 정한다. 성공하면 새 세션과 새 복구 코드가 온다 (기존 세션은 모두 끊긴다) */
+export const recover = (input: dto.Recovery) =>
+  api.post<dto.RegistrationSession>('/auth/recovery', input, { auth: false, timeoutMs: 30_000 });
+/** 현재 비밀번호를 확인하고 복구 코드를 새로 받는다. 이전 코드는 더 이상 쓸 수 없다 */
+export const reissueRecoveryCode = (password: string) =>
+  api.post<dto.RecoveryCode>('/auth/recovery-code', { password }, { timeoutMs: 30_000 });
 
 // ── 정책 문서 (PolicyController) ──
 export const policyDocuments = () => api.get<dto.PolicyDocument[]>('/policy-documents', { auth: false });
@@ -22,6 +28,8 @@ export const agreePolicies = (policy_document_ids: string[]) =>
 // ── 계정 (AccountController) ──
 export const me = () => api.get<dto.User>('/users/me');
 export const updateMe = (input: dto.AccountUpdate) => api.patch<dto.User>('/users/me', input);
+/** 회원 탈퇴. 다른 멤버가 있는 내 프로젝트는 후임 방장을 함께 보내야 한다 (없으면 409 SUCCESSOR_REQUIRED) */
+export const withdraw = (input: dto.WithdrawInput) => api.delete<void>('/users/me', input);
 export const searchUsers = (query: string) => api.get<dto.User[]>('/users', { query: { query } });
 export const user = (userId: string) => api.get<dto.User>(`/users/${id(userId)}`);
 export const myRecords = () => api.get<dto.KnitRecord[]>('/users/me/records');

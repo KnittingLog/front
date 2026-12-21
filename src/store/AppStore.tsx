@@ -25,6 +25,7 @@ import {
   User,
 } from '../types';
 import { showAlert } from '../utils/alert';
+import { PASSWORD_MIN } from '../utils/validate';
 
 export type NewProjectInput = Pick<Project, 'title' | 'coverUri'> &
   Pick<Membership, 'yarn' | 'needle' | 'status'> & {
@@ -263,6 +264,12 @@ async function loadExtras(userId: string): Promise<LocalExtras> {
     // 못 읽으면 빈 값으로 시작한다
   }
   return { likedPostIds: [], sentInvites: [] };
+}
+
+/** 탈퇴한 계정의 기기 저장값을 지운다 */
+async function clearExtras() {
+  const me = get().session;
+  if (me) await AsyncStorage.removeItem(extrasKey(me)).catch(() => {});
 }
 
 function saveExtras() {
@@ -667,7 +674,9 @@ function leave() {
   update(() => initialState);
 }
 
-/** 가입 직후 복구 코드를 보여 주는 동안 잠시 들고 있는 유저 */
+const INVALID_PASSWORD_MESSAGE = `사용할 수 없는 비밀번호예요. ${PASSWORD_MIN}자 이상으로, 흔한 비밀번호는 피해 주세요.`;
+
+/** 가입·비밀번호 재설정 직후 복구 코드를 보여 주는 동안 잠시 들고 있는 유저 */
 let pendingUser: dto.User | null = null;
 
 // ── 액션 ──
@@ -705,10 +714,63 @@ const actions = {
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       if (code === 'IDENTIFIER_RESERVED') return { error: '이미 사용 중인 로그인 아이디 또는 계정 ID예요.' };
-      if (code === 'INVALID_PASSWORD') return { error: '사용할 수 없는 비밀번호예요. 15자 이상으로, 흔한 비밀번호는 피해 주세요.' };
+      if (code === 'INVALID_PASSWORD') return { error: INVALID_PASSWORD_MESSAGE };
       if (code === 'INVALID_IDENTIFIER') return { error: '아이디 형식이 올바르지 않아요.' };
       return { error: messageOf(e) };
     }
+  },
+  /**
+   * 복구 코드로 비밀번호를 새로 정한다. 성공하면 새 복구 코드를 돌려준다.
+   * 가입과 마찬가지로 코드를 확인한 뒤 completeSignup을 불러야 메인으로 넘어간다
+   */
+  recover: async (
+    username: string,
+    recoveryCode: string,
+    password: string,
+  ): Promise<{ error: string } | { recoveryCode: string }> => {
+    try {
+      const session = await server.recover({ login_id: username, recovery_code: recoveryCode, password });
+      await setTokens({ access: session.access_token, refresh: session.refresh_token });
+      pendingUser = session.user;
+      return { recoveryCode: session.recovery_code };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return { error: '로그인 아이디 또는 복구 코드가 맞지 않아요.' };
+      if (e instanceof ApiError && e.code === 'INVALID_PASSWORD') return { error: INVALID_PASSWORD_MESSAGE };
+      return { error: messageOf(e) };
+    }
+  },
+  /** 현재 비밀번호를 확인하고 복구 코드를 새로 받는다. 이전 코드는 더 이상 쓸 수 없다 */
+  reissueRecoveryCode: async (password: string): Promise<{ error: string } | { recoveryCode: string }> => {
+    try {
+      const result = await server.reissueRecoveryCode(password);
+      return { recoveryCode: result.recovery_code };
+    } catch (e) {
+      // 세션 만료와 틀린 비밀번호가 모두 401이다. 클라이언트가 토큰을 갱신해 다시 보냈는데도 401이고
+      // 세션이 살아 있으면 비밀번호가 틀린 것이다 (갱신에 실패했으면 토큰이 지워지고 로그아웃된다)
+      if (e instanceof ApiError && e.status === 401 && (await getTokens())) return { error: '비밀번호가 맞지 않아요.' };
+      return { error: messageOf(e) };
+    }
+  },
+  /**
+   * 회원 탈퇴. successors는 다른 멤버가 있는 내 프로젝트마다 고른 후임 방장 (프로젝트 id → 유저 id).
+   * 성공하면 null, 실패하면 에러 메시지
+   */
+  withdraw: async (successors: Record<string, string>): Promise<string | null> => {
+    try {
+      await server.withdraw({
+        successors: Object.entries(successors).map(([project_id, successor_user_id]) => ({ project_id, successor_user_id })),
+      });
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : '';
+      if (code === 'SUCCESSOR_REQUIRED') return '멤버가 있는 내 프로젝트가 바뀌었어요. 목록을 새로 불러왔으니 다음 방장을 다시 골라 주세요.';
+      if (code === 'INVALID_SUCCESSOR') return '고른 멤버 중 프로젝트를 떠난 사람이 있어요. 목록을 새로 불러왔으니 다시 골라 주세요.';
+      return messageOf(e);
+    }
+    // 서버가 모든 세션을 끊었으니 기기의 토큰만 지운다
+    await setTokens(null);
+    await clearExtras();
+    leave();
+    return null;
   },
   completeSignup: async () => {
     const user = pendingUser;

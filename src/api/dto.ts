@@ -38,6 +38,21 @@ export interface Registration {
   policy_document_ids: string[];
 }
 
+export interface Recovery {
+  login_id: string;
+  recovery_code: string;
+  password: string;
+}
+
+export interface RecoveryCode {
+  recovery_code: string;
+}
+
+export interface WithdrawInput {
+  /** 프로젝트마다 후임 방장 한 명. 멤버가 없는 내 프로젝트는 종료되므로 넣지 않는다 */
+  successors: { project_id: string; successor_user_id: string }[];
+}
+
 export interface PolicyDocument {
   id: string;
   code: string;

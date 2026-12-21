@@ -50,6 +50,10 @@ export default function LoginScreen() {
       />
       <Button title={loading ? '로그인 중…' : '로그인'} onPress={submit} disabled={loading} style={{ marginTop: 8 }} />
 
+      <Link href="/recover" style={styles.forgot}>
+        비밀번호를 잊었어요
+      </Link>
+
       <View style={styles.row}>
         <Text style={styles.muted}>아직 계정이 없나요?</Text>
         <Link href="/signup" style={styles.link}>
@@ -61,6 +65,7 @@ export default function LoginScreen() {
 }
 
 const styles = StyleSheet.create({
+  forgot: { fontSize: 13, color: colors.textSub, textAlign: 'center', marginTop: 16, textDecorationLine: 'underline' },
   row: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 20 },
   muted: { fontSize: 14, color: colors.textSub },
   link: { fontSize: 14, fontWeight: '700', color: colors.primary },

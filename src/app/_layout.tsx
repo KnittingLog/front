@@ -14,6 +14,7 @@ function RootStack() {
       <Stack.Protected guard={!loggedIn}>
         <Stack.Screen name="login" />
         <Stack.Screen name="signup" />
+        <Stack.Screen name="recover" />
       </Stack.Protected>
       <Stack.Protected guard={loggedIn}>
         <Stack.Screen name="index" />
@@ -23,6 +24,8 @@ function RootStack() {
         <Stack.Screen name="post/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="user/[id]" />
         <Stack.Screen name="logs" />
+        <Stack.Screen name="recovery-code" />
+        <Stack.Screen name="withdraw" />
       </Stack.Protected>
       <Stack.Screen name="policy" />
     </Stack>
