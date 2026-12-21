@@ -3,7 +3,7 @@ import { useCallback, useMemo, useState } from 'react';
 import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { PostCard } from '../components/PostCard';
+import { AlbumGrid } from '../components/AlbumGrid';
 import { InviteCard, ProjectCard } from '../components/ProjectCard';
 import { Avatar, Button, Chip, EmptyState, Segmented } from '../components/ui';
 import { useStore } from '../store/AppStore';
@@ -11,7 +11,7 @@ import { colors, fonts, statusStyles } from '../theme';
 import { MemberStatus } from '../types';
 import { sortMemberships } from '../utils/format';
 
-type Tab = 'projects' | 'feed';
+type Tab = 'projects' | 'album';
 type Filter = 'all' | MemberStatus;
 
 export default function HomeScreen() {
@@ -22,7 +22,7 @@ export default function HomeScreen() {
   const [filter, setFilter] = useState<Filter>('all');
   const me = state.users[state.meId];
 
-  // 다른 화면에서 돌아오면 서버의 최신 상태(초대·친구 요청·피드)를 다시 받는다
+  // 다른 화면에서 돌아오면 서버의 최신 상태(초대·친구 요청·기록)를 다시 받는다
   useFocusEffect(useCallback(() => actions.refreshIfStale(), [actions]));
   const onRefresh = async () => {
     setRefreshing(true);
@@ -40,17 +40,9 @@ export default function HomeScreen() {
     .filter((s) => s.items.length > 0);
   const count = (f: Filter) => (f === 'all' ? mine.length : mine.filter((m) => m.status === f).length);
 
-  const posts = useMemo(
-    () =>
-      state.posts
-        .filter((p) => !state.hiddenIds.includes(p.authorId))
-        .sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [state.posts, state.hiddenIds],
-  );
-
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      {/* 두 번째 자식(내 프로젝트/피드 탭)은 스크롤해도 상단에 고정된다 */}
+      {/* 두 번째 자식(내 프로젝트/앨범 탭)은 스크롤해도 상단에 고정된다 */}
       <ScrollView
         stickyHeaderIndices={[1]}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
@@ -63,9 +55,9 @@ export default function HomeScreen() {
           </View>
           <Button
             small
-            title={tab === 'projects' ? '새 프로젝트' : '게시글 쓰기'}
+            title="새 프로젝트"
             icon="add"
-            onPress={() => router.push(tab === 'projects' ? '/project/new' : '/post/new')}
+            onPress={() => router.push('/project/new')}
             style={{ marginRight: 10 }}
           />
           <Pressable onPress={() => router.push('/mypage')} hitSlop={6} accessibilityLabel="마이페이지">
@@ -84,7 +76,7 @@ export default function HomeScreen() {
             onChange={setTab}
             options={[
               { value: 'projects', label: '내 프로젝트', badge: state.incomingInvites.length },
-              { value: 'feed', label: '피드' },
+              { value: 'album', label: '앨범' },
             ]}
           />
         </View>
@@ -135,14 +127,7 @@ export default function HomeScreen() {
             ))}
           </>
         ) : (
-          <View style={{ gap: 16, marginTop: 20 }}>
-            {posts.length === 0 ? (
-              <EmptyState emoji="🧶" title="아직 게시글이 없어요" desc="완성한 작품 이야기를 들려주세요!" />
-            ) : (
-              posts.map((p) => <PostCard key={p.id} post={p} />)
-            )}
-            {!!state.feedCursor && <Button title="더 보기" variant="outline" onPress={actions.loadMoreFeed} />}
-          </View>
+          <AlbumGrid />
         )}
         </View>
       </ScrollView>
