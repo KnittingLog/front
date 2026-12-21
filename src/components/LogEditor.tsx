@@ -1,11 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { LogInput } from '../store/AppStore';
 import { colors, fonts } from '../theme';
 import { KnitLog } from '../types';
 import { clockTime, duration, fullDate, parseDateTime, toDateInput, toTimeInput } from '../utils/format';
+import { pickImage } from './ProjectSheets';
 import { Button, Sheet } from './ui';
 import { showAlert } from '../utils/alert';
 
@@ -44,6 +45,8 @@ export function LogEditor({
         : new Date(Date.now() - 3600 * 1000),
   );
   const [text, setText] = useState(mode.kind === 'edit' ? mode.log.text : '');
+  // 사진은 넣고 싶을 때만 한 장
+  const [photoUri, setPhotoUri] = useState(mode.kind === 'edit' ? mode.log.photoUri : undefined);
   const [saving, setSaving] = useState(false);
   const [date, setDate] = useState(toDateInput(start));
   const [time, setTime] = useState(toTimeInput(start));
@@ -81,7 +84,7 @@ export function LogEditor({
     }
     setSaving(true);
     try {
-      await onSave({ startedAt, durationSec, text: text.trim() });
+      await onSave({ startedAt, durationSec, text: text.trim(), photoUri });
     } finally {
       setSaving(false);
     }
@@ -122,6 +125,30 @@ export function LogEditor({
         <Text style={styles.counter}>
           {text.length}/{MAX_TEXT}
         </Text>
+
+        <Text style={styles.label}>사진 (선택)</Text>
+        {photoUri ? (
+          <View style={styles.photoRow}>
+            <Pressable
+              onPress={async () => setPhotoUri((await pickImage()) ?? photoUri)}
+              accessibilityLabel="기록 사진 바꾸기"
+              style={styles.photo}
+            >
+              <Image source={{ uri: photoUri }} style={StyleSheet.absoluteFill} />
+            </Pressable>
+            <Button title="사진 빼기" variant="outline" onPress={() => setPhotoUri(undefined)} />
+          </View>
+        ) : (
+          <Pressable
+            onPress={async () => setPhotoUri(await pickImage())}
+            accessibilityRole="button"
+            accessibilityLabel="기록 사진 넣기"
+            style={({ pressed }) => [styles.photoAdd, pressed && { opacity: 0.7 }]}
+          >
+            <Ionicons name="camera-outline" size={22} color={colors.primary} />
+            <Text style={styles.photoAddText}>사진 한 장 넣기</Text>
+          </Pressable>
+        )}
 
         <View style={[styles.row, { marginTop: 22 }]}>
           {mode.kind === 'timer' ? (
@@ -201,4 +228,19 @@ const styles = StyleSheet.create({
     color: colors.text,
   },
   counter: { alignSelf: 'flex-end', fontSize: 11, color: colors.textMuted, marginTop: 4, marginBottom: 8 },
+  photoRow: { flexDirection: 'row', alignItems: 'center', gap: 12 },
+  photo: { width: 96, height: 96, borderRadius: 14, overflow: 'hidden', backgroundColor: colors.surface },
+  photoAdd: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.border,
+    borderRadius: 14,
+    paddingVertical: 16,
+    backgroundColor: colors.surface,
+  },
+  photoAddText: { fontSize: 14, fontWeight: '700', color: colors.primary },
 });

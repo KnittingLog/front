@@ -61,7 +61,7 @@ export function LogItem({
   return (
     <View style={styles.row}>
       <View style={styles.left}>
-        <Thumb seed={log.id} size={88} />
+        <Thumb uri={log.photoUri} seed={log.id} size={88} />
         {!isLast && <View style={styles.line} />}
       </View>
 

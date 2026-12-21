@@ -132,11 +132,11 @@ function AlbumPage({ log, project, showAuthor }: { log: KnitLog; project: Projec
 
   return (
     <View style={styles.paper}>
-      {/* 기록별 사진이 아직 없어 프로젝트 대표 사진을 끼운다 */}
+      {/* 기록 사진이 있으면 그 사진을, 없으면 프로젝트 대표 사진을 끼운다 */}
       <View style={styles.photoFrame}>
         <View style={styles.photo}>
-          {project.coverUri ? (
-            <Image source={{ uri: project.coverUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
+          {(log.photoUri ?? project.coverUri) ? (
+            <Image source={{ uri: log.photoUri ?? project.coverUri }} style={StyleSheet.absoluteFill} resizeMode="cover" />
           ) : (
             <Text style={{ fontSize: 56 }}>🧶</Text>
           )}
