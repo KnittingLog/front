@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Image, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 
 import { membersOf, useStore } from '../store/AppStore';
 import { colors, statusStyles } from '../theme';
@@ -9,22 +9,57 @@ import { MemberStatus, Membership, Project } from '../types';
 import { showAlert } from '../utils/alert';
 import { Avatar, Button, Sheet, statusDescriptions } from './ui';
 
-/** 앨범에서 사진을 골라 data URI로 돌려준다 */
-export async function pickImage(): Promise<string | undefined> {
+const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
+  mediaTypes: ['images'],
+  quality: 0.7,
+  allowsEditing: true,
+  aspect: [1, 1],
+  // 서버에는 Base64로 올린다
+  base64: true,
+};
+
+type ImageSource = 'library' | 'camera';
+
+/** 앨범에서 고를지, 카메라로 찍을지 묻는다. 웹은 파일 선택창이 카메라도 함께 보여 주므로 바로 앨범을 연다. */
+function askSource(): Promise<ImageSource | undefined> {
+  if (Platform.OS === 'web') return Promise.resolve('library');
+  return new Promise((resolve) => {
+    Alert.alert(
+      '사진 넣기',
+      undefined,
+      [
+        { text: '앨범에서 선택', onPress: () => resolve('library') },
+        { text: '카메라로 촬영', onPress: () => resolve('camera') },
+        { text: '취소', style: 'cancel', onPress: () => resolve(undefined) },
+      ],
+      { cancelable: true, onDismiss: () => resolve(undefined) },
+    );
+  });
+}
+
+async function launch(source: ImageSource): Promise<ImagePicker.ImagePickerResult | undefined> {
+  if (source === 'camera') {
+    const perm = await ImagePicker.requestCameraPermissionsAsync();
+    if (!perm.granted) {
+      showAlert('권한 필요', '설정에서 카메라 권한을 허용해 주세요.');
+      return;
+    }
+    return ImagePicker.launchCameraAsync(PICKER_OPTIONS);
+  }
   const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
   if (!perm.granted) {
-    showAlert('권한 필요', '사진 접근 권한을 허용해 주세요.');
+    showAlert('권한 필요', '설정에서 사진 접근 권한을 허용해 주세요.');
     return;
   }
-  const res = await ImagePicker.launchImageLibraryAsync({
-    mediaTypes: ['images'],
-    quality: 0.7,
-    allowsEditing: true,
-    aspect: [1, 1],
-    // 서버에는 Base64로 올린다
-    base64: true,
-  });
-  const asset = !res.canceled ? res.assets[0] : undefined;
+  return ImagePicker.launchImageLibraryAsync(PICKER_OPTIONS);
+}
+
+/** 앨범에서 고르거나 카메라로 찍은 사진을 data URI로 돌려준다 */
+export async function pickImage(): Promise<string | undefined> {
+  const source = await askSource();
+  if (!source) return;
+  const res = await launch(source);
+  const asset = res && !res.canceled ? res.assets[0] : undefined;
   if (!asset) return;
   if (asset.base64) return `data:${asset.mimeType ?? 'image/jpeg'};base64,${asset.base64}`;
   // 웹은 uri가 이미 data URI로 온다
