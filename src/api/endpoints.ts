@@ -125,6 +125,13 @@ export const unreact = (recordId: string, emoji: dto.EmojiCode) => api.delete<vo
 // ── 신고 (ReportController) ──
 export const report = (input: dto.ReportInput) => api.post('/reports', input);
 
+// ── 신고 운영 (ReportOperatorController) — 서버 KNITTINGLOG_OPERATOR_USER_IDS에 있는 사용자만 ──
+export const reportPermission = () => api.get<{ report_operator: boolean }>('/admin/reports/permission');
+export const adminReports = (status?: dto.ReportStatus) => api.get<dto.ReportDetail[]>('/admin/reports', { query: { status } });
+export const adminReport = (reportId: string) => api.get<dto.ReportDetail>(`/admin/reports/${id(reportId)}`);
+export const adminReportAction = (reportId: string, input: dto.ReportActionInput) =>
+  api.post<dto.ReportAction>(`/admin/reports/${id(reportId)}/actions`, input);
+
 // ── 사진 (StoredObjectController): 본문은 Base64 JSON, 올린 사람만 다시 읽을 수 있다 ──
 export const uploadObject = (data_base64: string) =>
   api.post<{ id: string }>('/storage/objects', { data_base64 }, { timeoutMs: 60_000 });

@@ -27,6 +27,8 @@ function RootStack() {
         <Stack.Screen name="logs" />
         <Stack.Screen name="recovery-code" />
         <Stack.Screen name="withdraw" />
+        <Stack.Screen name="admin/reports/index" />
+        <Stack.Screen name="admin/reports/[id]" />
       </Stack.Protected>
       <Stack.Screen name="policy" />
     </Stack>

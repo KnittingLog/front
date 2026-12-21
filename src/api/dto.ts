@@ -183,3 +183,40 @@ export interface Command {
   operation_id: string;
   expected_version: number;
 }
+
+// ── 신고 운영 (ReportOperatorController) ──
+
+export type ReportStatus = 'received' | 'reviewing' | 'closed';
+
+export interface ReportAction {
+  id: string;
+  report_id: string;
+  actor_user_id: string;
+  /** block은 신고자가 신고하면서 함께 차단한 기록 */
+  action_code: 'review' | 'close' | 'block';
+  reason: string;
+  result: { status: ReportStatus; blocked_id?: string };
+}
+
+export interface ReportDetail {
+  id: string;
+  reporter_id: string;
+  target_user_id: string;
+  reason_code: ReasonCode;
+  detail: string | null;
+  status: ReportStatus;
+  /** 신고한 사용자의 현재 계정. 탈퇴했으면 null */
+  reporter: { handle: string | null; nickname: string | null } | null;
+  created_at: string;
+  /** 신고 당시 상대 프로필 (이후 바뀌어도 그대로) */
+  target_snapshot: { handle?: string | null; nickname?: string | null; biography?: string | null; source_updated_at: string };
+  actions: ReportAction[];
+}
+
+export interface ReportActionInput {
+  operation_id: string;
+  action_code: 'review' | 'close';
+  reason: string;
+  /** 다른 운영자가 먼저 바꿨으면 409 REPORT_STATE */
+  expected_status?: ReportStatus;
+}

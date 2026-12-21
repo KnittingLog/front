@@ -5,6 +5,7 @@ import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View }
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Button, Chip, EmptyState, IconButton, Segmented, monoText } from '../components/ui';
+import { server } from '../api';
 import { useStore } from '../store/AppStore';
 import { colors, fonts, shadow } from '../theme';
 import { ProfileVisibility, User } from '../types';
@@ -26,6 +27,18 @@ export default function MyPageScreen() {
   const [editingHandle, setEditingHandle] = useState(false);
   const [handleDraft, setHandleDraft] = useState(me.handle);
   const [handleError, setHandleError] = useState('');
+  /** 신고 운영자에게만 신고 관리 메뉴를 보여 준다 (서버 KNITTINGLOG_OPERATOR_USER_IDS) */
+  const [operator, setOperator] = useState(false);
+  useEffect(() => {
+    let active = true;
+    server
+      .reportPermission()
+      .then((r) => active && setOperator(r.report_operator))
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, []);
 
   // 마이페이지에서 뒤로 가면 거쳐 온 화면이 아니라 항상 메인으로 간다
   const goHome = useCallback(() => router.dismissTo('/'), []);
@@ -240,6 +253,9 @@ export default function MyPageScreen() {
                 </View>
               ))}
             </View>
+          )}
+          {operator && (
+            <MenuRow icon="shield-checkmark-outline" label="신고 관리" onPress={() => router.push('/admin/reports')} />
           )}
           <MenuRow icon="key-outline" label="복구 코드 다시 받기" onPress={() => router.push('/recovery-code')} />
           <MenuRow icon="document-text-outline" label="약관 및 정책" onPress={() => router.push('/policy')} last />
