@@ -160,7 +160,7 @@ export default function ProjectDetailScreen() {
         ? await actions.updateLog(editor.log.id, input)
         : editor?.kind === 'timer'
           ? // 타이머 기록은 서버가 잰 시간으로 만들어진다
-            await actions.finishTimer(project.id, input.text)
+            await actions.finishTimer(project.id, input.text, input.photoUri)
           : await actions.addLog(project.id, input);
     // 실패하면 쓰던 내용을 잃지 않게 창을 열어 둔다
     if (ok) setEditor(null);

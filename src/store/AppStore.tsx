@@ -32,7 +32,10 @@ export type NewProjectInput = Pick<Project, 'title' | 'coverUri'> &
     inviteIds: string[];
   };
 
-export type LogInput = Pick<KnitLog, 'startedAt' | 'durationSec' | 'text'>;
+export type LogInput = Pick<KnitLog, 'startedAt' | 'durationSec' | 'text'> & {
+  /** 붙일 사진의 data URI. 없으면 사진 없음 */
+  photoUri?: string;
+};
 
 /** 서버가 허용하는 기록 반응 코드와 화면에 보이는 이모지 */
 export const REACTIONS: { code: dto.EmojiCode; emoji: string }[] = [
@@ -117,7 +120,7 @@ const toProject = (p: dto.Project, prev?: Project): Project => ({
   title: p.name,
   ownerId: p.owner_user_id,
   coverObjectId: p.cover_photo_object_id ?? undefined,
-  coverUri: p.cover_photo_object_id ? (covers.get(p.cover_photo_object_id) ?? prev?.coverUri) : undefined,
+  coverUri: p.cover_photo_object_id ? (photos.get(p.cover_photo_object_id) ?? prev?.coverUri) : undefined,
 });
 
 const toMembership = (w: dto.Workspace, prev?: Membership): Membership => ({
@@ -161,6 +164,10 @@ const toLog = (r: dto.KnitRecord, s: RawState): KnitLog => {
     startedAt: r.recorded_at,
     durationSec: r.duration_seconds,
     text: r.body ?? '',
+    photoObjectId: r.photo_object_id ?? undefined,
+    photoUri: r.photo_object_id
+      ? (photos.get(r.photo_object_id) ?? (prev?.photoObjectId === r.photo_object_id ? prev.photoUri : undefined))
+      : undefined,
     reactions: prev?.reactions ?? [],
     comments: prev?.comments ?? [],
     socialLoaded: prev?.socialLoaded,
@@ -264,7 +271,8 @@ function saveExtras() {
 // ── 대표 사진 ──
 
 /** objectId → data URI. 받을 수 없는 사진(다른 사람이 올린 사진)은 null */
-const covers = new Map<string, string | null>();
+/** 저장 객체 id → 불러온 사진(data URI). null은 불러오는 중 */
+const photos = new Map<string, string | null>();
 
 function dataUri(base64: string) {
   const mime = base64.startsWith('iVBOR')
@@ -277,27 +285,34 @@ function dataUri(base64: string) {
   return `data:${mime};base64,${base64}`;
 }
 
-function loadCovers() {
-  for (const p of get().projects) {
-    const objectId = p.coverObjectId;
-    if (!objectId || covers.has(objectId)) continue;
-    covers.set(objectId, null);
+/** 프로젝트 대표 사진과 기록 사진 중 아직 받지 않은 것을 불러온다 */
+function loadPhotos() {
+  const s = get();
+  const ids = new Set([...s.projects.map((p) => p.coverObjectId), ...s.logs.map((l) => l.photoObjectId)]);
+  for (const objectId of ids) {
+    if (!objectId || photos.has(objectId)) continue;
+    photos.set(objectId, null);
     pool(() => server.downloadObject(objectId))
       .then((res) => {
         const uri = dataUri(res.data_base64);
-        covers.set(objectId, uri);
-        update((s) => ({ ...s, projects: s.projects.map((x) => (x.coverObjectId === objectId ? { ...x, coverUri: uri } : x)) }));
+        photos.set(objectId, uri);
+        update((st) => ({
+          ...st,
+          projects: st.projects.map((x) => (x.coverObjectId === objectId ? { ...x, coverUri: uri } : x)),
+          logs: st.logs.map((l) => (l.photoObjectId === objectId ? { ...l, photoUri: uri } : l)),
+        }));
       })
-      .catch(() => {});
+      // 실패하면 다음에 다시 시도할 수 있게 비워 둔다
+      .catch(() => photos.delete(objectId));
   }
 }
 
 /** 고른 사진(data URI)을 서버에 올리고 저장 객체 id를 돌려준다 */
-async function uploadCover(uri: string): Promise<string> {
+async function uploadPhoto(uri: string): Promise<string> {
   const match = /^data:[^;,]*;base64,([\s\S]*)$/.exec(uri);
   if (!match) throw new ApiError('http', '사진을 읽을 수 없어요. 다시 선택해 주세요.');
   const { id } = await server.uploadObject(match[1].replace(/\s/g, ''));
-  covers.set(id, uri);
+  photos.set(id, uri);
   return id;
 }
 
@@ -431,6 +446,7 @@ function replaceLogs(match: (l: KnitLog) => boolean, records: dto.KnitRecord[]) 
     const ids = new Set(fresh.map((l) => l.id));
     return { ...s, logs: [...s.logs.filter((l) => !match(l) && !ids.has(l.id)), ...fresh] };
   });
+  loadPhotos();
 }
 
 const patchLog = (id: string, fn: (l: KnitLog) => KnitLog) =>
@@ -529,7 +545,7 @@ async function refresh() {
     return { ...next, logs: [...mine, ...others] };
   });
   saveExtras();
-  loadCovers();
+  loadPhotos();
   void ensureUsers([
     ...workspaces.map((w) => w.owner_user_id),
     ...projects.map((p) => p.owner_user_id),
@@ -575,7 +591,7 @@ async function loadProject(projectId: string) {
   setTimer(projectId, toTimer(timer, get().timers[projectId]));
   const workspaceIds = new Set(workspaces.map((w) => w.id));
   replaceLogs((l) => workspaceIds.has(l.workspaceId), records.flat());
-  loadCovers();
+  loadPhotos();
   void ensureUsers([project.owner_user_id, ...workspaces.map((w) => w.owner_user_id)]);
 }
 
@@ -636,7 +652,7 @@ async function enter(user: dto.User) {
 function leave() {
   stubIds.clear();
   missingIds.clear();
-  covers.clear();
+  photos.clear();
   queues.clear();
   update(() => initialState);
 }
@@ -768,7 +784,7 @@ const actions = {
   /** 새 프로젝트를 만들고 id를 돌려준다 */
   createProject: act(async (input: NewProjectInput) => {
     const me = get().session ?? '';
-    const cover = input.coverUri ? await uploadCover(input.coverUri) : null;
+    const cover = input.coverUri ? await uploadPhoto(input.coverUri) : null;
     const project = await server.createProject({ name: input.title, cover_photo_object_id: cover });
     let workspace = (await server.projectWorkspaces(project.id)).find((w) => w.owner_user_id === me);
     if (workspace && (input.yarn || input.needle || input.status !== 'active')) {
@@ -789,7 +805,7 @@ const actions = {
     const input: { name?: string; cover_photo_object_id?: string | null } = {};
     if (patch.title !== undefined && patch.title !== current?.title) input.name = patch.title;
     if ('coverUri' in patch && patch.coverUri !== current?.coverUri)
-      input.cover_photo_object_id = patch.coverUri ? await uploadCover(patch.coverUri) : null;
+      input.cover_photo_object_id = patch.coverUri ? await uploadPhoto(patch.coverUri) : null;
     if (Object.keys(input).length === 0) return;
     const project = await server.updateProject(projectId, input);
     update((s) => ({ ...s, projects: s.projects.map((p) => (p.id === projectId ? toProject(project, p) : p)) }));
@@ -940,6 +956,7 @@ const actions = {
   // ── 기록 ──
   addLog: act(async (projectId: string, input: LogInput) => {
     const m = requireMine(projectId);
+    const photo = input.photoUri ? await uploadPhoto(input.photoUri) : null;
     const record = await change(m.workspaceId, () =>
       server.createRecord(m.workspaceId, {
         operation_id: uuid(),
@@ -947,6 +964,7 @@ const actions = {
         body: input.text || null,
         duration_seconds: input.durationSec,
         recorded_at: input.startedAt,
+        photo_object_id: photo,
       }),
     );
     update((s) => ({ ...s, logs: [...s.logs, { ...toLog(record, s), socialLoaded: true }] }));
@@ -955,10 +973,13 @@ const actions = {
   /** 서버는 내용과 뜬 시간만 고칠 수 있다 (기록 시각은 그대로) */
   updateLog: act(async (logId: string, input: LogInput) => {
     const log = requireLog(logId);
-    const record = await change(log.workspaceId, () =>
-      server.updateRecord(logId, { body: input.text || null, duration_seconds: input.durationSec }),
-    );
-    patchLog(logId, (l) => ({ ...l, text: record.body ?? '', durationSec: record.duration_seconds }));
+    const patch: { body: string | null; duration_seconds: number; photo_object_id?: string | null } = {
+      body: input.text || null,
+      duration_seconds: input.durationSec,
+    };
+    if (input.photoUri !== log.photoUri) patch.photo_object_id = input.photoUri ? await uploadPhoto(input.photoUri) : null;
+    const record = await change(log.workspaceId, () => server.updateRecord(logId, patch));
+    update((s) => ({ ...s, logs: s.logs.map((l) => (l.id === logId ? toLog(record, s) : l)) }));
     return true;
   }),
   deleteLog: act(async (logId: string) => {
@@ -1040,10 +1061,19 @@ const actions = {
     }
   }),
   /** 타이머를 끝내고 그 시간으로 기록을 남긴다. 성공하면 true */
-  finishTimer: act(async (projectId: string, text: string) => {
+  finishTimer: act(async (projectId: string, text: string, photoUri?: string) => {
     const m = requireMine(projectId);
-    const record = await command(m.workspaceId, (cmd) => server.stopTimer(m.workspaceId, { ...cmd, body: text || null }));
+    // 사진을 먼저 올려 두면, 올리기에 실패해도 타이머는 그대로 남아 다시 시도할 수 있다
+    const photo = photoUri ? await uploadPhoto(photoUri) : null;
+    let record = await command(m.workspaceId, (cmd) => server.stopTimer(m.workspaceId, { ...cmd, body: text || null }));
     setTimer(projectId, undefined);
+    if (photo) {
+      try {
+        record = await change(m.workspaceId, () => server.updateRecord(record.id, { photo_object_id: photo }));
+      } catch {
+        showAlert('사진을 붙이지 못했어요', '기록은 저장됐어요. 기록 수정에서 사진을 다시 넣어 주세요.');
+      }
+    }
     update((s) => ({ ...s, logs: [...s.logs, { ...toLog(record, s), socialLoaded: true }] }));
     return true;
   }),

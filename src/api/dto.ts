@@ -147,6 +147,8 @@ export interface KnitRecord {
   body: string | null;
   duration_seconds: number;
   recorded_at: string;
+  /** 기록에 붙인 사진 한 장의 저장 객체 id */
+  photo_object_id?: string | null;
 }
 
 export interface RecordComment {

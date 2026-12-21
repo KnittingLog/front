@@ -91,6 +91,10 @@ export interface KnitLog {
   startedAt: string;
   durationSec: number;
   text: string;
+  /** 기록에 붙인 사진(없으면 undefined) */
+  photoObjectId?: string;
+  /** 불러온 사진의 data URI */
+  photoUri?: string;
   reactions: Reaction[];
   comments: Comment[];
   /** 반응·댓글을 서버에서 불러왔는지 */

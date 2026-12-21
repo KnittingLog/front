@@ -107,9 +107,19 @@ export const stopTimer = (workspaceId: string, input: dto.Command & { body?: str
 export const workspaceRecords = (workspaceId: string) => api.get<dto.KnitRecord[]>(`/workspaces/${id(workspaceId)}/records`);
 export const createRecord = (
   workspaceId: string,
-  input: { operation_id: string; source: 'manual' | 'timer'; body: string | null; duration_seconds: number; recorded_at: string },
+  input: {
+    operation_id: string;
+    source: 'manual' | 'timer';
+    body: string | null;
+    duration_seconds: number;
+    recorded_at: string;
+    photo_object_id?: string | null;
+  },
 ) => api.post<dto.KnitRecord>(`/workspaces/${id(workspaceId)}/records`, input);
-export const updateRecord = (recordId: string, input: { body?: string | null; duration_seconds?: number }) =>
+export const updateRecord = (
+  recordId: string,
+  input: { body?: string | null; duration_seconds?: number; photo_object_id?: string | null },
+) =>
   api.patch<dto.KnitRecord>(`/records/${id(recordId)}`, input);
 export const deleteRecord = (recordId: string) => api.delete<void>(`/records/${id(recordId)}`);
 export const recordComments = (recordId: string) => api.get<dto.RecordComment[]>(`/records/${id(recordId)}/comments`);
