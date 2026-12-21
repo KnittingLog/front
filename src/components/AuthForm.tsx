@@ -91,3 +91,35 @@ const styles = StyleSheet.create({
   error: { fontSize: 12, color: colors.danger, marginTop: 5 },
   hint: { fontSize: 12, color: colors.textMuted, marginTop: 5 },
 });
+
+/** 서버가 한 번만 내려주는 비밀번호 복구 코드를 보여 준다 (가입·비밀번호 재설정·재발급 직후) */
+export function RecoveryCodeView({ code, note }: { code: string; note?: string }) {
+  return (
+    <View>
+      <Text style={codeStyles.codeTitle}>비밀번호 복구 코드</Text>
+      <Text style={codeStyles.code} selectable>
+        {code}
+      </Text>
+      <Text style={codeStyles.codeHelp}>
+        비밀번호를 잊었을 때 이 코드로만 계정을 되찾을 수 있어요. 지금 한 번만 보여 드리니 안전한 곳에 적어 두세요.
+        {note ? `\n${note}` : ''}
+      </Text>
+    </View>
+  );
+}
+
+const codeStyles = StyleSheet.create({
+  codeTitle: { fontSize: 13, fontWeight: '700', color: colors.textSub, marginBottom: 8 },
+  code: {
+    fontFamily: fonts.mono,
+    fontSize: 15,
+    lineHeight: 22,
+    color: colors.text,
+    backgroundColor: colors.surface,
+    borderWidth: 1,
+    borderColor: colors.border,
+    borderRadius: 14,
+    padding: 14,
+  },
+  codeHelp: { fontSize: 13, lineHeight: 19, color: colors.textSub, marginTop: 12 },
+});

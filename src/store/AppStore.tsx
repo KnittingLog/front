@@ -14,7 +14,6 @@ import {
   KnitLog,
   Membership,
   MemberStatus,
-  Post,
   ProfileVisibility,
   Project,
   ProjectInvite,
@@ -25,6 +24,7 @@ import {
   User,
 } from '../types';
 import { showAlert } from '../utils/alert';
+import { PASSWORD_MIN } from '../utils/validate';
 
 export type NewProjectInput = Pick<Project, 'title' | 'coverUri'> &
   Pick<Membership, 'yarn' | 'needle' | 'status'> & {
@@ -33,7 +33,6 @@ export type NewProjectInput = Pick<Project, 'title' | 'coverUri'> &
   };
 
 export type LogInput = Pick<KnitLog, 'startedAt' | 'durationSec' | 'text'>;
-export type PostInput = Pick<Post, 'text'>;
 
 /** 서버가 허용하는 기록 반응 코드와 화면에 보이는 이모지 */
 export const REACTIONS: { code: dto.EmojiCode; emoji: string }[] = [
@@ -58,9 +57,6 @@ const initialState: RawState = {
   projects: [],
   memberships: [],
   logs: [],
-  posts: [],
-  feedCursor: null,
-  likedPostIds: [],
   blockedIds: [],
   timers: {},
   profiles: {},
@@ -171,18 +167,6 @@ const toLog = (r: dto.KnitRecord, s: RawState): KnitLog => {
   };
 };
 
-const toPost = (p: dto.Post, s: RawState): Post => {
-  const prev = s.posts.find((x) => x.id === p.id);
-  return {
-    id: p.id,
-    authorId: p.author_id,
-    text: p.body,
-    comments: prev?.comments ?? [],
-    commentsLoaded: prev?.commentsLoaded,
-    createdAt: p.created_at,
-  };
-};
-
 const toComment = (c: { id: string; author_id: string; body: string }): Comment => ({
   id: c.id,
   authorId: c.author_id,
@@ -197,7 +181,7 @@ const toReactions = (rows: dto.RecordReaction[]): Reaction[] => {
 
 // ── 유저 캐시 ──
 
-/** 이름만 아는 유저(기록·게시글 작성자). 프로필을 받아 오면 채워진다 */
+/** 이름만 아는 유저(기록·댓글 작성자). 프로필을 받아 오면 채워진다 */
 const stubIds = new Set<string>();
 /** 프로필을 받을 수 없는 유저(차단·탈퇴) — 다시 요청하지 않는다 */
 const missingIds = new Set<string>();
@@ -249,7 +233,6 @@ async function ensureUsers(ids: string[]) {
 // ── 이 기기에만 기억하는 값 (서버가 목록을 주지 않는 것) ──
 
 interface LocalExtras {
-  likedPostIds: string[];
   /** 내가 보낸 프로젝트 초대 (취소할 때 초대 id가 필요하다) */
   sentInvites: ProjectInvite[];
 }
@@ -258,17 +241,23 @@ const extrasKey = (userId: string) => `knittinglog/local/${userId}`;
 async function loadExtras(userId: string): Promise<LocalExtras> {
   try {
     const json = await AsyncStorage.getItem(extrasKey(userId));
-    if (json) return { likedPostIds: [], sentInvites: [], ...(JSON.parse(json) as Partial<LocalExtras>) };
+    if (json) return { sentInvites: [], ...(JSON.parse(json) as Partial<LocalExtras>) };
   } catch {
     // 못 읽으면 빈 값으로 시작한다
   }
-  return { likedPostIds: [], sentInvites: [] };
+  return { sentInvites: [] };
+}
+
+/** 탈퇴한 계정의 기기 저장값을 지운다 */
+async function clearExtras() {
+  const me = get().session;
+  if (me) await AsyncStorage.removeItem(extrasKey(me)).catch(() => {});
 }
 
 function saveExtras() {
   const s = get();
   if (!s.session) return;
-  const extras: LocalExtras = { likedPostIds: s.likedPostIds, sentInvites: s.invites.filter((i) => i.to !== s.session) };
+  const extras: LocalExtras = { sentInvites: s.invites.filter((i) => i.to !== s.session) };
   AsyncStorage.setItem(extrasKey(s.session), JSON.stringify(extras)).catch(() => {});
 }
 
@@ -447,9 +436,6 @@ function replaceLogs(match: (l: KnitLog) => boolean, records: dto.KnitRecord[]) 
 const patchLog = (id: string, fn: (l: KnitLog) => KnitLog) =>
   update((s) => ({ ...s, logs: s.logs.map((l) => (l.id === id ? fn(l) : l)) }));
 
-const patchPost = (id: string, fn: (p: Post) => Post) =>
-  update((s) => ({ ...s, posts: s.posts.map((p) => (p.id === id ? fn(p) : p)) }));
-
 function requireLog(logId: string) {
   const log = get().logs.find((l) => l.id === logId);
   if (!log) throw new ApiError('http', '기록을 찾을 수 없어요.', 404);
@@ -464,7 +450,6 @@ function applyBlock(userId: string) {
     friendIds: without(s.friendIds, userId),
     friendRequests: s.friendRequests.filter((r) => r.from !== userId && r.to !== userId),
     invites: s.invites.filter((i) => i.to !== userId),
-    posts: s.posts.filter((p) => p.authorId !== userId),
   }));
   saveExtras();
 }
@@ -489,7 +474,6 @@ function removeProject(projectId: string) {
 
 let lastRefresh = 0;
 const loadingSocial = new Set<string>();
-const loadingComments = new Set<string>();
 
 /** 프로젝트 하나의 멤버·작업 공간을 받아 온다 */
 async function fetchMembers(projectId: string) {
@@ -501,12 +485,12 @@ async function fetchMembers(projectId: string) {
   return workspaces.filter((w) => memberIds.has(w.owner_user_id));
 }
 
-/** 메인 화면에 필요한 것 전부: 프로젝트, 친구, 요청, 초대, 차단, 내 기록, 피드 */
+/** 메인 화면에 필요한 것 전부: 프로젝트, 친구, 요청, 초대, 차단, 내 기록 */
 async function refresh() {
   const me = get().session;
   if (!me) return;
   lastRefresh = Date.now();
-  const [friends, received, sent, blocked, invitations, projects, records, feed] = await Promise.all([
+  const [friends, received, sent, blocked, invitations, projects, records] = await Promise.all([
     server.friends(),
     server.friendRequests('received'),
     server.friendRequests('sent'),
@@ -514,13 +498,11 @@ async function refresh() {
     server.invitations(),
     server.projects(),
     server.myRecords(),
-    server.feed(),
   ]);
   const workspaces = (await Promise.all(projects.map((p) => fetchMembers(p.id)))).flat();
   if (get().session !== me) return;
 
   putUsers([...friends, ...blocked]);
-  putAuthors(feed.items);
   update((s) => {
     const memberships = workspaces.map((w) => toMembership(w, s.memberships.find((m) => m.workspaceId === w.id)));
     const projectIds = new Set(projects.map((p) => p.id));
@@ -537,7 +519,6 @@ async function refresh() {
       projects: projects.map((p) => toProject(p, s.projects.find((x) => x.id === p.id))),
       memberships,
       timers: Object.fromEntries(Object.entries(s.timers).filter(([projectId]) => projectIds.has(projectId))),
-      feedCursor: feed.next_cursor,
     };
     // 작업 공간이 다른 프로젝트로 옮겨졌을 수 있으니(나가기·추방) 기록의 프로젝트를 다시 맞춘다
     const mine = records.map((r) => toLog(r, next));
@@ -545,7 +526,7 @@ async function refresh() {
     const others = s.logs
       .filter((l) => l.authorId !== me && !mineIds.has(l.id))
       .map((l) => ({ ...l, projectId: memberships.find((m) => m.workspaceId === l.workspaceId)?.projectId ?? '' }));
-    return { ...next, logs: [...mine, ...others], posts: feed.items.map((p) => toPost(p, s)) };
+    return { ...next, logs: [...mine, ...others] };
   });
   saveExtras();
   loadCovers();
@@ -598,7 +579,7 @@ async function loadProject(projectId: string) {
   void ensureUsers([project.owner_user_id, ...workspaces.map((w) => w.owner_user_id)]);
 }
 
-/** 프로필 화면: 유저 정보, 공개된 기록, 총 뜨개 시간, 게시글 */
+/** 프로필 화면: 유저 정보, 공개된 기록, 총 뜨개 시간 */
 async function loadUser(userId: string) {
   const me = get().session;
   if (!me) return;
@@ -618,25 +599,19 @@ async function loadUser(userId: string) {
   }
   if (get().blockedIds.includes(userId)) return;
 
-  const [records, stats, posts] = await Promise.all([
+  const [records, stats] = await Promise.all([
     // 공개 범위에 막히면 403 PROFILE_PRIVATE
     server.userRecords(userId).catch((e) => {
       if (e instanceof ApiError && e.status === 403) return null;
       throw e;
     }),
     server.userStatistics(userId).catch(() => null),
-    server.userPosts(userId),
   ]);
   if (records) replaceLogs((l) => l.authorId === userId, records);
-  putAuthors(posts);
-  update((s) => {
-    const ids = new Set(posts.map((p) => p.id));
-    return {
-      ...s,
-      profiles: { ...s.profiles, [userId]: { canViewLogs: !!records, totalSec: stats?.total_duration_seconds ?? 0 } },
-      posts: [...s.posts.filter((p) => p.authorId !== userId && !ids.has(p.id)), ...posts.map((p) => toPost(p, s))],
-    };
-  });
+  update((s) => ({
+    ...s,
+    profiles: { ...s.profiles, [userId]: { canViewLogs: !!records, totalSec: stats?.total_duration_seconds ?? 0 } },
+  }));
 }
 
 /** 로그인 직후: 이 기기에 기억해 둔 값과 서버 데이터를 불러온다 */
@@ -647,7 +622,6 @@ async function enter(user: dto.User) {
     session: user.id,
     loading: true,
     users: { [user.id]: toUser(user) },
-    likedPostIds: extras.likedPostIds,
     invites: extras.sentInvites,
   }));
   try {
@@ -667,7 +641,9 @@ function leave() {
   update(() => initialState);
 }
 
-/** 가입 직후 복구 코드를 보여 주는 동안 잠시 들고 있는 유저 */
+const INVALID_PASSWORD_MESSAGE = `사용할 수 없는 비밀번호예요. ${PASSWORD_MIN}자 이상으로, 흔한 비밀번호는 피해 주세요.`;
+
+/** 가입·비밀번호 재설정 직후 복구 코드를 보여 주는 동안 잠시 들고 있는 유저 */
 let pendingUser: dto.User | null = null;
 
 // ── 액션 ──
@@ -705,10 +681,63 @@ const actions = {
     } catch (e) {
       const code = e instanceof ApiError ? e.code : '';
       if (code === 'IDENTIFIER_RESERVED') return { error: '이미 사용 중인 로그인 아이디 또는 계정 ID예요.' };
-      if (code === 'INVALID_PASSWORD') return { error: '사용할 수 없는 비밀번호예요. 15자 이상으로, 흔한 비밀번호는 피해 주세요.' };
+      if (code === 'INVALID_PASSWORD') return { error: INVALID_PASSWORD_MESSAGE };
       if (code === 'INVALID_IDENTIFIER') return { error: '아이디 형식이 올바르지 않아요.' };
       return { error: messageOf(e) };
     }
+  },
+  /**
+   * 복구 코드로 비밀번호를 새로 정한다. 성공하면 새 복구 코드를 돌려준다.
+   * 가입과 마찬가지로 코드를 확인한 뒤 completeSignup을 불러야 메인으로 넘어간다
+   */
+  recover: async (
+    username: string,
+    recoveryCode: string,
+    password: string,
+  ): Promise<{ error: string } | { recoveryCode: string }> => {
+    try {
+      const session = await server.recover({ login_id: username, recovery_code: recoveryCode, password });
+      await setTokens({ access: session.access_token, refresh: session.refresh_token });
+      pendingUser = session.user;
+      return { recoveryCode: session.recovery_code };
+    } catch (e) {
+      if (e instanceof ApiError && e.status === 401) return { error: '로그인 아이디 또는 복구 코드가 맞지 않아요.' };
+      if (e instanceof ApiError && e.code === 'INVALID_PASSWORD') return { error: INVALID_PASSWORD_MESSAGE };
+      return { error: messageOf(e) };
+    }
+  },
+  /** 현재 비밀번호를 확인하고 복구 코드를 새로 받는다. 이전 코드는 더 이상 쓸 수 없다 */
+  reissueRecoveryCode: async (password: string): Promise<{ error: string } | { recoveryCode: string }> => {
+    try {
+      const result = await server.reissueRecoveryCode(password);
+      return { recoveryCode: result.recovery_code };
+    } catch (e) {
+      // 세션 만료와 틀린 비밀번호가 모두 401이다. 클라이언트가 토큰을 갱신해 다시 보냈는데도 401이고
+      // 세션이 살아 있으면 비밀번호가 틀린 것이다 (갱신에 실패했으면 토큰이 지워지고 로그아웃된다)
+      if (e instanceof ApiError && e.status === 401 && (await getTokens())) return { error: '비밀번호가 맞지 않아요.' };
+      return { error: messageOf(e) };
+    }
+  },
+  /**
+   * 회원 탈퇴. successors는 다른 멤버가 있는 내 프로젝트마다 고른 후임 방장 (프로젝트 id → 유저 id).
+   * 성공하면 null, 실패하면 에러 메시지
+   */
+  withdraw: async (successors: Record<string, string>): Promise<string | null> => {
+    try {
+      await server.withdraw({
+        successors: Object.entries(successors).map(([project_id, successor_user_id]) => ({ project_id, successor_user_id })),
+      });
+    } catch (e) {
+      const code = e instanceof ApiError ? e.code : '';
+      if (code === 'SUCCESSOR_REQUIRED') return '멤버가 있는 내 프로젝트가 바뀌었어요. 목록을 새로 불러왔으니 다음 방장을 다시 골라 주세요.';
+      if (code === 'INVALID_SUCCESSOR') return '고른 멤버 중 프로젝트를 떠난 사람이 있어요. 목록을 새로 불러왔으니 다시 골라 주세요.';
+      return messageOf(e);
+    }
+    // 서버가 모든 세션을 끊었으니 기기의 토큰만 지운다
+    await setTokens(null);
+    await clearExtras();
+    leave();
+    return null;
   },
   completeSignup: async () => {
     const user = pendingUser;
@@ -1026,56 +1055,6 @@ const actions = {
     await change(m.workspaceId, () => server.deleteRecord(record.id));
   }),
 
-  // ── 게시글 ──
-  /** 성공하면 true */
-  createPost: act(async (input: PostInput) => {
-    const post = await server.createPost(input.text);
-    update((s) => ({ ...s, posts: [{ ...toPost(post, s), commentsLoaded: true }, ...s.posts] }));
-    return true;
-  }),
-  deletePost: act(async (postId: string) => {
-    await server.deletePost(postId);
-    update((s) => ({ ...s, posts: s.posts.filter((p) => p.id !== postId) }));
-  }),
-  loadMoreFeed: act(async () => {
-    const cursor = get().feedCursor;
-    if (!cursor) return;
-    const feed = await server.feed(cursor);
-    putAuthors(feed.items);
-    update((s) => {
-      const known = new Set(s.posts.map((p) => p.id));
-      return { ...s, feedCursor: feed.next_cursor, posts: [...s.posts, ...feed.items.filter((p) => !known.has(p.id)).map((p) => toPost(p, s))] };
-    });
-  }),
-  toggleLike: act(async (postId: string) => {
-    const liked = get().likedPostIds.includes(postId);
-    if (liked) await server.unlike(postId);
-    else await server.like(postId);
-    update((s) => ({ ...s, likedPostIds: liked ? without(s.likedPostIds, postId) : [...s.likedPostIds, postId] }));
-    saveExtras();
-  }),
-  /** 게시글 댓글을 한 번만 불러온다 */
-  loadPostComments: (postId: string) => {
-    const post = get().posts.find((p) => p.id === postId);
-    if (!post || post.commentsLoaded || loadingComments.has(postId)) return;
-    loadingComments.add(postId);
-    pool(() => server.postComments(postId))
-      .then((comments) => {
-        putAuthors(comments);
-        patchPost(postId, (p) => ({ ...p, comments: comments.map(toComment), commentsLoaded: true }));
-        loadingComments.delete(postId);
-      })
-      .catch(() => {});
-  },
-  addPostComment: act(async (postId: string, text: string) => {
-    const comment = await server.createPostComment(postId, text);
-    patchPost(postId, (p) => ({ ...p, comments: [...p.comments, { ...toComment(comment), createdAt: nowIso() }] }));
-  }),
-  deletePostComment: act(async (postId: string, commentId: string) => {
-    await server.deletePostComment(commentId);
-    patchPost(postId, (p) => ({ ...p, comments: p.comments.filter((c) => c.id !== commentId) }));
-  }),
-
   // ── 프로필 ──
   updateBio: act(async (bio: string) => putUsers([await server.updateMe({ biography: bio || null })])),
   setVisibility: act(async (visibility: ProfileVisibility) => putUsers([await server.updateMe({ visibility })])),
@@ -1098,12 +1077,12 @@ const actions = {
   },
 
   // ── 신고 · 차단 ──
-  /** 게시글 id가 있으면 게시글 신고, 없으면 유저 신고. 성공하면 true */
-  report: act(async (targetUserId: string, reason: ReportReason, detail: string, targetPostId?: string, alsoBlock?: boolean) => {
+  /** 유저 신고. 성공하면 true */
+  report: act(async (targetUserId: string, reason: ReportReason, detail: string, alsoBlock?: boolean) => {
     await server.report({
       reason_code: reason,
       detail: detail || null,
-      ...(targetPostId ? { post_id: targetPostId } : { target_user_id: targetUserId }),
+      target_user_id: targetUserId,
       block_target: !!alsoBlock,
     });
     if (alsoBlock) applyBlock(targetUserId);

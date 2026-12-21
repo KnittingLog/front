@@ -2,11 +2,11 @@ import { router } from 'expo-router';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 
-import { AuthField, AuthLayout } from '../components/AuthForm';
+import { AuthField, AuthLayout, RecoveryCodeView } from '../components/AuthForm';
 import { Button } from '../components/ui';
 import { useStore } from '../store/AppStore';
-import { colors, fonts } from '../theme';
-import { ID_RE, ID_RULE, PASSWORD_MAX, PASSWORD_MIN, normalizeId } from '../utils/validate';
+import { colors } from '../theme';
+import { ID_RE, ID_RULE, PASSWORD_MIN, normalizeId, passwordError } from '../utils/validate';
 
 export default function SignupScreen() {
   const { actions } = useStore();
@@ -27,10 +27,7 @@ export default function SignupScreen() {
     username: !id ? '로그인 아이디를 입력해 주세요.' : !ID_RE.test(id) ? ID_RULE : '',
     handle: !h ? '계정 ID를 입력해 주세요.' : !ID_RE.test(h) ? ID_RULE : '',
     name: !name.trim() ? '닉네임을 입력해 주세요.' : name.trim().length > 10 ? '닉네임은 10자 이하로 입력해 주세요.' : '',
-    password:
-      [...password].length < PASSWORD_MIN || [...password].length > PASSWORD_MAX
-        ? `비밀번호는 ${PASSWORD_MIN}자 이상 ${PASSWORD_MAX}자 이하여야 해요.`
-        : '',
+    password: passwordError(password),
     confirm: confirm !== password ? '비밀번호가 일치하지 않아요.' : '',
   };
   const valid = !Object.values(errors).some(Boolean);
@@ -49,13 +46,7 @@ export default function SignupScreen() {
   if (recoveryCode) {
     return (
       <AuthLayout subtitle="가입이 완료됐어요">
-        <Text style={styles.codeTitle}>비밀번호 복구 코드</Text>
-        <Text style={styles.code} selectable>
-          {recoveryCode}
-        </Text>
-        <Text style={styles.codeHelp}>
-          비밀번호를 잊었을 때 이 코드로만 계정을 되찾을 수 있어요. 지금 한 번만 보여 드리니 안전한 곳에 적어 두세요.
-        </Text>
+        <RecoveryCodeView code={recoveryCode} />
         <Button title="적어 두었어요" onPress={actions.completeSignup} style={{ marginTop: 20 }} />
       </AuthLayout>
     );
@@ -119,17 +110,4 @@ const styles = StyleSheet.create({
   link: { fontSize: 14, fontWeight: '700', color: colors.primary },
   terms: { fontSize: 12, lineHeight: 18, color: colors.textSub, textAlign: 'center', marginTop: 4, marginBottom: 4 },
   termsLink: { color: colors.primary, textDecorationLine: 'underline' },
-  codeTitle: { fontSize: 13, fontWeight: '700', color: colors.textSub, marginBottom: 8 },
-  code: {
-    fontFamily: fonts.mono,
-    fontSize: 15,
-    lineHeight: 22,
-    color: colors.text,
-    backgroundColor: colors.surface,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 14,
-    padding: 14,
-  },
-  codeHelp: { fontSize: 13, lineHeight: 19, color: colors.textSub, marginTop: 12 },
 });

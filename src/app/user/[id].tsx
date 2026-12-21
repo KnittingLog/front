@@ -5,15 +5,12 @@ import { ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { LogItem } from '../../components/LogItem';
-import { PostCard } from '../../components/PostCard';
 import { ReportSheet } from '../../components/ReportSheet';
-import { ActionMenu, Avatar, Button, EmptyState, IconButton, MenuItem, Segmented, monoText } from '../../components/ui';
+import { ActionMenu, Avatar, Button, EmptyState, IconButton, MenuItem, monoText } from '../../components/ui';
 import { canViewProfileLogs, useStore, visibilityLabels } from '../../store/AppStore';
 import { colors, fonts, shadow } from '../../theme';
 import { showAlert } from '../../utils/alert';
 import { hoursMinutes } from '../../utils/format';
-
-type Tab = 'logs' | 'posts';
 
 export default function UserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -21,12 +18,11 @@ export default function UserProfileScreen() {
   const { state, actions } = useStore();
   const user = state.users[id];
   const isMe = id === state.meId;
-  const [tab, setTab] = useState<Tab>('logs');
   const [menu, setMenu] = useState(false);
   const [reporting, setReporting] = useState(false);
   const [loaded, setLoaded] = useState(false);
 
-  // 프로필, 공개된 기록, 총 뜨개 시간, 게시글을 서버에서 받아 온다
+  // 프로필, 공개된 기록, 총 뜨개 시간을 서버에서 받아 온다
   useEffect(() => {
     let active = true;
     actions.loadUser(id).finally(() => active && setLoaded(true));
@@ -38,10 +34,6 @@ export default function UserProfileScreen() {
   const logs = useMemo(
     () => state.logs.filter((l) => l.authorId === id).sort((a, b) => b.startedAt.localeCompare(a.startedAt)),
     [state.logs, id],
-  );
-  const posts = useMemo(
-    () => state.posts.filter((p) => p.authorId === id).sort((a, b) => b.createdAt.localeCompare(a.createdAt)),
-    [state.posts, id],
   );
   const projectCount = state.memberships.filter((m) => m.userId === id).length;
 
@@ -70,7 +62,7 @@ export default function UserProfileScreen() {
   const totalSec = isMe ? logs.reduce((sum, l) => sum + l.durationSec, 0) : (state.profiles[id]?.totalSec ?? 0);
 
   const block = () =>
-    showAlert(`${user.name}님 차단`, '차단하면 서로의 프로필·게시글·기록이 보이지 않고, 친구 관계와 요청·초대가 모두 끊어져요.', [
+    showAlert(`${user.name}님 차단`, '차단하면 서로의 프로필·기록이 보이지 않고, 친구 관계와 요청·초대가 모두 끊어져요.', [
       { text: '취소', style: 'cancel' },
       { text: '차단', style: 'destructive', onPress: () => actions.block(id) },
     ]);
@@ -133,7 +125,6 @@ export default function UserProfileScreen() {
                 {isMe && <Stat label="프로젝트" value={projectCount} />}
                 <Stat label="기록" value={canSeeLogs ? logs.length : '-'} />
                 <Stat label="총 뜨개 시간" value={canSeeLogs ? hoursMinutes(totalSec) : '-'} />
-                <Stat label="게시글" value={posts.length} />
               </View>
               {friendButton && <View style={{ marginTop: 16 }}>{friendButton}</View>}
               {isMe && (
@@ -152,17 +143,8 @@ export default function UserProfileScreen() {
           <EmptyState emoji="🚫" title="프로필을 볼 수 없어요" />
         ) : (
           <>
-            <Segmented<Tab>
-              value={tab}
-              onChange={setTab}
-              options={[
-                { value: 'logs', label: '기록' },
-                { value: 'posts', label: '게시글' },
-              ]}
-            />
-            <View style={{ marginTop: 20 }}>
-              {tab === 'logs' ? (
-                !canSeeLogs ? (
+            <View>
+              {!canSeeLogs ? (
                   <EmptyState
                     emoji="🔒"
                     title={user.visibility === 'friends' ? '친구에게만 공개된 프로필이에요' : '비공개 프로필이에요'}
@@ -179,15 +161,6 @@ export default function UserProfileScreen() {
                       projectTitle={state.projects.find((p) => p.id === l.projectId)?.title}
                     />
                   ))
-                )
-              ) : posts.length === 0 ? (
-                <EmptyState emoji="📷" title="아직 게시글이 없어요" />
-              ) : (
-                <View style={{ gap: 16 }}>
-                  {posts.map((p) => (
-                    <PostCard key={p.id} post={p} />
-                  ))}
-                </View>
               )}
             </View>
           </>

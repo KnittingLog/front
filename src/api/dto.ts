@@ -38,6 +38,21 @@ export interface Registration {
   policy_document_ids: string[];
 }
 
+export interface Recovery {
+  login_id: string;
+  recovery_code: string;
+  password: string;
+}
+
+export interface RecoveryCode {
+  recovery_code: string;
+}
+
+export interface WithdrawInput {
+  /** 프로젝트마다 후임 방장 한 명. 멤버가 없는 내 프로젝트는 종료되므로 넣지 않는다 */
+  successors: { project_id: string; successor_user_id: string }[];
+}
+
 export interface PolicyDocument {
   id: string;
   code: string;
@@ -149,27 +164,6 @@ export interface RecordReaction {
   emoji_code: EmojiCode;
 }
 
-export interface Post {
-  id: string;
-  author_id: string;
-  author_name: string;
-  body: string;
-  created_at: string;
-}
-
-export interface Feed {
-  items: Post[];
-  next_cursor: string | null;
-}
-
-export interface PostComment {
-  id: string;
-  post_id: string;
-  author_id: string;
-  author_name: string;
-  body: string;
-}
-
 export interface FriendRequest {
   id: string;
   sender_id: string;
@@ -180,9 +174,7 @@ export interface FriendRequest {
 export interface ReportInput {
   reason_code: ReasonCode;
   detail?: string | null;
-  /** 유저 신고와 게시글 신고 중 하나만 지정한다 */
   target_user_id?: string;
-  post_id?: string;
   block_target?: boolean;
 }
 

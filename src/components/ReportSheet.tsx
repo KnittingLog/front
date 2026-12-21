@@ -16,8 +16,8 @@ export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'other', label: '기타' },
 ];
 
-/** 유저(또는 게시글) 신고. 열릴 때마다 새로 마운트해서 쓴다. */
-export function ReportSheet({ userId, postId, onClose }: { userId: string; postId?: string; onClose: () => void }) {
+/** 유저 신고. 열릴 때마다 새로 마운트해서 쓴다. */
+export function ReportSheet({ userId, onClose }: { userId: string; onClose: () => void }) {
   const { state, actions } = useStore();
   const [reason, setReason] = useState<ReportReason | null>(null);
   const [detail, setDetail] = useState('');
@@ -31,18 +31,18 @@ export function ReportSheet({ userId, postId, onClose }: { userId: string; postI
   const submit = async () => {
     if (!reason || needsDetail || sending) return;
     setSending(true);
-    const ok = await actions.report(userId, reason, detail.trim(), postId, alsoBlock);
+    const ok = await actions.report(userId, reason, detail.trim(), alsoBlock);
     setSending(false);
     if (!ok) return;
     onClose();
     showAlert(
       '신고가 접수됐어요',
-      alsoBlock ? `${name}님을 차단했어요. 서로의 프로필·게시글·기록이 보이지 않아요.` : '검토 후 운영 정책에 따라 조치할게요.',
+      alsoBlock ? `${name}님을 차단했어요. 서로의 프로필·기록이 보이지 않아요.` : '검토 후 운영 정책에 따라 조치할게요.',
     );
   };
 
   return (
-    <Sheet visible onClose={onClose} title={postId ? '게시글 신고' : `${name}님 신고`}>
+    <Sheet visible onClose={onClose} title={`${name}님 신고`}>
       {REPORT_REASONS.map((r) => {
         const on = reason === r.value;
         return (
