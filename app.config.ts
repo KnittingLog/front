@@ -3,7 +3,7 @@ import type { ConfigContext, ExpoConfig } from 'expo/config';
 /**
  * app.json을 그대로 쓰고, 스토어용 빌드에서만 서버 주소를 검사한다.
  * 출시용(production)·테스트용(preview) 빌드가 개발 PC 주소(localhost)를 품고 나가는 일을 막는다.
- * 서버 주소는 eas.json의 build.<프로필>.env.EXPO_PUBLIC_API_URL에 적는다. (docs/release.md)
+ * 서버 주소는 eas.json의 build.<프로필>.env.EXPO_PUBLIC_API_URL에 추가한다. (docs/release.md)
  */
 export default ({ config }: ConfigContext): ExpoConfig => {
   const profile = process.env.EAS_BUILD_PROFILE;

@@ -25,11 +25,11 @@ eas init                    # Expo 프로젝트를 만들고 app.json에 project
 
 ## 2. 서버 주소 넣기
 
-`eas.json`의 두 프로필에 백엔드 주소를 적고 커밋합니다. 비밀값이 아니라 앱에 그대로 들어가는 공개 주소입니다.
+`eas.json`의 두 프로필에 `env`를 추가해 백엔드 주소를 적고 커밋합니다. 비밀값이 아니라 앱에 그대로 들어가는 공개 주소입니다. (EAS는 빈 값을 허용하지 않으므로 주소가 정해진 뒤에 추가합니다.)
 
 ```json
-"preview":    { "env": { "EXPO_PUBLIC_API_URL": "https://api.도메인" } },
-"production": { "env": { "EXPO_PUBLIC_API_URL": "https://api.도메인" } }
+"preview":    { ..., "env": { "EXPO_PUBLIC_API_URL": "https://api.도메인" } },
+"production": { ..., "env": { "EXPO_PUBLIC_API_URL": "https://api.도메인" } }
 ```
 
 주소가 비었거나 `https://`가 아니거나 `localhost`이면 빌드가 시작 단계에서 멈춥니다(`app.config.ts`). 개발 PC 주소가 든 앱이 스토어에 나가는 것을 막기 위해서입니다.
