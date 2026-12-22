@@ -1,11 +1,12 @@
 import { Link } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AuthField, AuthLayout } from '../components/AuthForm';
 import { Button } from '../components/ui';
 import { useStore } from '../store/AppStore';
 import { colors } from '../theme';
+import { Text } from '../components/Text';
 
 export default function LoginScreen() {
   const { actions } = useStore();

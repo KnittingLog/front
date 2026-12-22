@@ -1,4 +1,11 @@
-import { NanumPenScript_400Regular, useFonts } from '@expo-google-fonts/nanum-pen-script';
+import { IBMPlexMono_500Medium, IBMPlexMono_600SemiBold } from '@expo-google-fonts/ibm-plex-mono';
+import {
+  IBMPlexSansKR_400Regular,
+  IBMPlexSansKR_500Medium,
+  IBMPlexSansKR_600SemiBold,
+  IBMPlexSansKR_700Bold,
+  useFonts,
+} from '@expo-google-fonts/ibm-plex-sans-kr';
 import { Stack } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
@@ -21,7 +28,8 @@ function RootStack() {
         <Stack.Screen name="index" />
         <Stack.Screen name="mypage" />
         <Stack.Screen name="project/[id]" />
-        <Stack.Screen name="album/[id]" />
+        <Stack.Screen name="calendar/[id]" />
+        <Stack.Screen name="record/[id]" />
         <Stack.Screen name="project/new" options={{ presentation: 'modal' }} />
         <Stack.Screen name="user/[id]" />
         <Stack.Screen name="logs" />
@@ -36,8 +44,16 @@ function RootStack() {
 }
 
 export default function RootLayout() {
-  // 앨범 손글씨 글꼴. 불러오는 동안에도 화면은 기본 글꼴로 먼저 보여 준다
-  useFonts({ NanumPenScript_400Regular });
+  // 글꼴을 불러오기 전에 그리면 글자 모양이 한 번 바뀌어 보여서 잠깐 기다린다. 실패하면 기본 글꼴로 연다
+  const [loaded, error] = useFonts({
+    IBMPlexSansKR_400Regular,
+    IBMPlexSansKR_500Medium,
+    IBMPlexSansKR_600SemiBold,
+    IBMPlexSansKR_700Bold,
+    IBMPlexMono_500Medium,
+    IBMPlexMono_600SemiBold,
+  });
+  if (!loaded && !error) return null;
   return (
     <SafeAreaProvider>
       <AppStoreProvider>

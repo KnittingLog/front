@@ -1,17 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import {
-  Image,
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  View,
-} from 'react-native';
+import { Image, KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { pickImage } from '../../components/ProjectSheets';
@@ -19,6 +9,7 @@ import { Avatar, Button, IconButton, SectionLabel, Segmented } from '../../compo
 import { useStore } from '../../store/AppStore';
 import { colors } from '../../theme';
 import { MemberStatus } from '../../types';
+import { Text, TextInput } from '../../components/Text';
 
 export default function NewProjectScreen() {
   const insets = useSafeAreaInsets();

@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthField, RecoveryCodeView } from '../components/AuthForm';
 import { Button, IconButton } from '../components/ui';
 import { useStore } from '../store/AppStore';
 import { colors } from '../theme';
+import { Text } from '../components/Text';
 
 /** 복구 코드 다시 받기: 현재 비밀번호를 확인하고 새 코드를 받는다 (이전 코드는 무효) */
 export default function RecoveryCodeScreen() {

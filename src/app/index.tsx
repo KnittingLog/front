@@ -1,26 +1,26 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useMemo, useState } from 'react';
-import { Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { AlbumGrid } from '../components/AlbumGrid';
+import { KnitCalendar } from '../components/KnitCalendar';
 import { InviteCard, ProjectCard } from '../components/ProjectCard';
-import { Avatar, Button, Chip, EmptyState, Segmented } from '../components/ui';
+import { Text } from '../components/Text';
+import { Button, EmptyState, Segmented } from '../components/ui';
 import { useStore } from '../store/AppStore';
 import { colors, fonts, statusStyles } from '../theme';
 import { MemberStatus } from '../types';
-import { sortMemberships } from '../utils/format';
+import { weekStart } from '../utils/date';
+import { hoursMinutes, sortMemberships } from '../utils/format';
 
-type Tab = 'projects' | 'album';
-type Filter = 'all' | MemberStatus;
+type Tab = 'projects' | 'calendar';
 
 export default function HomeScreen() {
   const insets = useSafeAreaInsets();
   const { state, actions } = useStore();
   const [refreshing, setRefreshing] = useState(false);
   const [tab, setTab] = useState<Tab>('projects');
-  const [filter, setFilter] = useState<Filter>('all');
-  const me = state.users[state.meId];
 
   // 다른 화면에서 돌아오면 서버의 최신 상태(초대·친구 요청·기록)를 다시 받는다
   useFocusEffect(useCallback(() => actions.refreshIfStale(), [actions]));
@@ -34,39 +34,34 @@ export default function HomeScreen() {
     () => sortMemberships(state.memberships.filter((m) => m.userId === state.meId), state.logs),
     [state.memberships, state.logs, state.meId],
   );
-  const filtered = filter === 'all' ? mine : mine.filter((m) => m.status === filter);
   const sections = (['active', 'paused', 'done'] as MemberStatus[])
-    .map((status) => ({ status, items: filtered.filter((m) => m.status === status) }))
+    .map((status) => ({ status, items: mine.filter((m) => m.status === status) }))
     .filter((s) => s.items.length > 0);
-  const count = (f: Filter) => (f === 'all' ? mine.length : mine.filter((m) => m.status === f).length);
+
+  const myLogs = useMemo(() => state.logs.filter((l) => l.authorId === state.meId), [state.logs, state.meId]);
+  const since = weekStart().toISOString();
+  const weekSec = myLogs.filter((l) => l.startedAt >= since).reduce((s, l) => s + l.durationSec, 0);
+  const titleOf = (projectId: string) => state.projects.find((p) => p.id === projectId)?.title;
+  const alerts = state.incomingRequestIds.length;
 
   return (
     <View style={{ flex: 1, backgroundColor: colors.bg, paddingTop: insets.top }}>
-      {/* 두 번째 자식(내 프로젝트/앨범 탭)은 스크롤해도 상단에 고정된다 */}
+      {/* 두 번째 자식(탭)은 스크롤해도 상단에 고정된다 */}
       <ScrollView
         stickyHeaderIndices={[1]}
         contentContainerStyle={{ paddingBottom: insets.bottom + 40 }}
         refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.primary} />}
       >
-        <View style={[styles.header, styles.container, { paddingTop: 20 }]}>
-          <View style={{ flex: 1 }}>
-            <Text style={styles.title}>뜨개로그</Text>
-            <Text style={styles.subtitle}>나의 뜨개 기록</Text>
-          </View>
-          <Button
-            small
-            title="새 프로젝트"
-            icon="add"
-            onPress={() => router.push('/project/new')}
-            style={{ marginRight: 10 }}
-          />
-          <Pressable onPress={() => router.push('/mypage')} hitSlop={6} accessibilityLabel="마이페이지">
-            <Avatar user={me} size={44} />
-            {state.incomingRequestIds.length > 0 && (
-              <View style={styles.dot}>
-                <Text style={styles.dotText}>{state.incomingRequestIds.length}</Text>
-              </View>
-            )}
+        <View style={[styles.header, styles.container]}>
+          <Text style={styles.title}>뜨개로그</Text>
+          <Pressable
+            onPress={() => router.push('/mypage')}
+            hitSlop={6}
+            style={styles.round}
+            accessibilityLabel={alerts ? `마이페이지, 받은 친구 요청 ${alerts}개` : '마이페이지'}
+          >
+            <Ionicons name="person-outline" size={20} color={colors.text} />
+            {alerts > 0 && <View style={styles.alertDot} />}
           </Pressable>
         </View>
 
@@ -76,59 +71,52 @@ export default function HomeScreen() {
             onChange={setTab}
             options={[
               { value: 'projects', label: '내 프로젝트', badge: state.incomingInvites.length },
-              { value: 'album', label: '앨범' },
+              { value: 'calendar', label: '뜨개 달력' },
             ]}
           />
         </View>
 
         <View style={styles.container}>
-
-        {tab === 'projects' ? (
-          <>
-            {state.incomingInvites.length > 0 && (
-              <View style={{ gap: 10, marginTop: 20 }}>
-                <Text style={styles.sectionTitle}>
-                  받은 초대 <Text style={styles.sectionCount}>{state.incomingInvites.length}</Text>
+          {tab === 'projects' ? (
+            <>
+              <View style={styles.weekRow}>
+                <Text style={styles.week}>
+                  이번 주 <Text style={styles.weekNum}>{hoursMinutes(weekSec)}</Text> 떴어요
                 </Text>
-                {state.incomingInvites.map((inv) => (
-                  <InviteCard key={inv.id} invite={inv} />
-                ))}
+                <Button small title="새 프로젝트" icon="add" onPress={() => router.push('/project/new')} />
               </View>
-            )}
 
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips} style={styles.chipsWrap}>
-              <Chip label={`전체 ${count('all')}`} active={filter === 'all'} onPress={() => setFilter('all')} />
-              {(['active', 'paused', 'done'] as MemberStatus[]).map((s) => (
-                <Chip key={s} label={`${statusStyles[s].label} ${count(s)}`} active={filter === s} onPress={() => setFilter(s)} />
-              ))}
-            </ScrollView>
+              {state.incomingInvites.length > 0 && (
+                <View style={styles.section}>
+                  <Text style={styles.sectionTitle}>받은 초대</Text>
+                  {state.incomingInvites.map((inv) => (
+                    <InviteCard key={inv.id} invite={inv} />
+                  ))}
+                </View>
+              )}
 
-            {sections.length === 0 && state.loading && <EmptyState emoji="🧶" title="불러오는 중…" />}
-            {sections.length === 0 && !state.loading && (
-              <EmptyState
-                emoji="🧶"
-                title={filter === 'all' ? '아직 프로젝트가 없어요' : `${statusStyles[filter].label} 프로젝트가 없어요`}
-                desc={filter === 'all' ? '새 프로젝트를 만들어 뜨개 기록을 시작해 보세요.' : undefined}
-              />
-            )}
-            {sections.map((s) => (
-              <View key={s.status} style={{ marginBottom: 20 }}>
-                {filter === 'all' && (
+              {sections.length === 0 &&
+                (state.loading ? (
+                  <EmptyState title="불러오는 중…" />
+                ) : (
+                  <EmptyState title="아직 프로젝트가 없어요" desc="새 프로젝트를 만들어 뜨개 기록을 시작해 보세요." />
+                ))}
+              {sections.map((s) => (
+                <View key={s.status} style={styles.section}>
                   <Text style={styles.sectionTitle}>
-                    {statusStyles[s.status].label} <Text style={styles.sectionCount}>{s.items.length}</Text>
+                    {statusStyles[s.status].label} {s.items.length}
                   </Text>
-                )}
-                <View style={{ gap: 12 }}>
                   {s.items.map((m) => (
                     <ProjectCard key={m.projectId} membership={m} />
                   ))}
                 </View>
-              </View>
-            ))}
-          </>
-        ) : (
-          <AlbumGrid />
-        )}
+              ))}
+            </>
+          ) : (
+            <View style={{ marginTop: 8 }}>
+              <KnitCalendar logs={myLogs} rowTitle={(l) => titleOf(l.projectId)} />
+            </View>
+          )}
         </View>
       </ScrollView>
     </View>
@@ -137,27 +125,31 @@ export default function HomeScreen() {
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 20 },
-  header: { flexDirection: 'row', alignItems: 'center', marginBottom: 12 },
-  sticky: { backgroundColor: colors.bg, paddingVertical: 8 },
-  title: { fontSize: 30, fontWeight: '700', color: colors.text, fontFamily: fonts.serif },
-  subtitle: { fontSize: 13, color: colors.textSub, fontFamily: fonts.mono, marginTop: 6, letterSpacing: 1 },
-  dot: {
-    position: 'absolute',
-    top: -2,
-    right: -2,
-    minWidth: 18,
-    height: 18,
-    borderRadius: 9,
-    paddingHorizontal: 4,
-    backgroundColor: colors.danger,
-    borderWidth: 2,
-    borderColor: colors.bg,
+  header: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingTop: 16, paddingBottom: 12 },
+  title: { fontSize: 24, fontWeight: '700', color: colors.text, letterSpacing: -0.5 },
+  round: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
-  dotText: { color: '#fff', fontSize: 10, fontWeight: '700' },
-  chipsWrap: { marginTop: 12, marginBottom: 18, marginHorizontal: -20 },
-  chips: { gap: 8, paddingHorizontal: 20 },
-  sectionTitle: { fontSize: 15, fontWeight: '700', color: colors.text, marginBottom: 10 },
-  sectionCount: { color: colors.primary },
+  alertDot: {
+    position: 'absolute',
+    top: 10,
+    right: 11,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: colors.accent,
+    borderWidth: 1.5,
+    borderColor: colors.surface,
+  },
+  sticky: { backgroundColor: colors.bg, paddingVertical: 8 },
+  weekRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: 10 },
+  week: { fontSize: 13, color: colors.textSub },
+  weekNum: { fontFamily: fonts.monoBold, color: colors.text },
+  section: { gap: 8, marginTop: 20 },
+  sectionTitle: { fontSize: 12, fontWeight: '700', color: colors.textSub },
 });

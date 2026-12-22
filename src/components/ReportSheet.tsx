@@ -1,12 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { useStore } from '../store/AppStore';
 import { colors } from '../theme';
 import { ReportReason } from '../types';
 import { showAlert } from '../utils/alert';
 import { Button, Sheet } from './ui';
+import { Text, TextInput } from './Text';
 
 export const REPORT_REASONS: { value: ReportReason; label: string }[] = [
   { value: 'spam', label: '스팸 · 광고' },

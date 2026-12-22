@@ -1,7 +1,7 @@
 import * as Crypto from 'expo-crypto';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
-import { ActivityIndicator, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { ActivityIndicator, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, server } from '../../../api';
@@ -18,6 +18,7 @@ import { Button, IconButton } from '../../../components/ui';
 import { colors, shadow } from '../../../theme';
 import { showAlert } from '../../../utils/alert';
 import { clockTime, fullDate } from '../../../utils/format';
+import { Text, TextInput } from '../../../components/Text';
 
 /** 신고 상세 (운영자 전용): 신고 내용·당시 증거·조치 이력을 보고 검토 시작이나 종결을 한다 */
 export default function AdminReportScreen() {

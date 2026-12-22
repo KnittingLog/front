@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { BackHandler, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Avatar, Button, Chip, EmptyState, IconButton, Segmented, monoText } from '../components/ui';
@@ -12,6 +12,7 @@ import { ProfileVisibility, User } from '../types';
 import { showAlert } from '../utils/alert';
 import { hoursMinutes } from '../utils/format';
 import { ID_RE, ID_RULE, normalizeId } from '../utils/validate';
+import { Text, TextInput } from '../components/Text';
 
 type Tab = 'friends' | 'requests';
 
@@ -280,7 +281,7 @@ export default function MyPageScreen() {
         {q ? (
           <View style={{ gap: 10 }}>
             <Text style={styles.resultLabel}>{searching ? '찾는 중…' : `검색 결과 ${searchResults.length}`}</Text>
-            {!searching && searchResults.length === 0 && <EmptyState emoji="🔍" title="찾는 뜨개인이 없어요" />}
+            {!searching && searchResults.length === 0 && <EmptyState title="찾는 뜨개인이 없어요" />}
             {searchResults.map((u) => (
               <PersonRow key={u.id} user={u} right={relationAction(u)} />
             ))}
@@ -300,7 +301,7 @@ export default function MyPageScreen() {
             {tab === 'friends' ? (
               <View style={{ gap: 10 }}>
                 {state.friendIds.length === 0 && (
-                  <EmptyState emoji="🤝" title="아직 친구가 없어요" desc="닉네임이나 핸들로 검색해 친구 요청을 보내 보세요." />
+                  <EmptyState title="아직 친구가 없어요" desc="닉네임이나 핸들로 검색해 친구 요청을 보내 보세요." />
                 )}
                 {state.friendIds.map((id) => (
                   <PersonRow

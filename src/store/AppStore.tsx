@@ -1,7 +1,7 @@
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as Crypto from 'expo-crypto';
 import React, { useEffect, useState, useSyncExternalStore } from 'react';
-import { Text, View } from 'react-native';
+import { View } from 'react-native';
 
 import { ApiError, getTokens, server, setTokens, setUnauthorizedHandler } from '../api';
 import type { dto } from '../api';
@@ -25,6 +25,7 @@ import {
 } from '../types';
 import { showAlert } from '../utils/alert';
 import { PASSWORD_MIN } from '../utils/validate';
+import { Text } from '../components/Text';
 
 export type NewProjectInput = Pick<Project, 'title' | 'coverUri'> &
   Pick<Membership, 'yarn' | 'needle' | 'status'> & {
@@ -48,7 +49,8 @@ export const REACTIONS: { code: dto.EmojiCode; emoji: string }[] = [
 const emojiOf = (code: string) => REACTIONS.find((r) => r.code === code)?.emoji ?? code;
 const codeOf = (emoji: string) => REACTIONS.find((r) => r.emoji === emoji)?.code;
 
-const USER_COLORS = ['#C4704A', '#4A7BC4', '#7A9A72', '#9A7AB8', '#4E9C9A', '#C49A3A', '#C45A7A', '#6B8FA8'];
+// 흰 글자가 잘 보이는 차분한 색 (대비 4.5:1 이상)
+const USER_COLORS = ['#E8472B', '#34405E', '#5B6478', '#6A5F83', '#3F6B5C', '#8A5A44', '#2F5D8A', '#7A4F6D'];
 
 const initialState: RawState = {
   session: null,
@@ -1243,7 +1245,6 @@ export function AppStoreProvider({ children }: { children: React.ReactNode }) {
   if (boot === 'offline') {
     return (
       <View style={{ flex: 1, alignItems: 'center', justifyContent: 'center', padding: 32, gap: 16, backgroundColor: colors.bg }}>
-        <Text style={{ fontSize: 40 }}>🧶</Text>
         <Text style={{ fontSize: 16, fontWeight: '700', color: colors.text }}>서버에 연결할 수 없어요</Text>
         <Text style={{ fontSize: 13, color: colors.textSub, textAlign: 'center' }}>네트워크 상태를 확인한 뒤 다시 시도해 주세요.</Text>
         <Button

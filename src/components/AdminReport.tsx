@@ -1,8 +1,9 @@
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import type { dto } from '../api';
 import { colors } from '../theme';
 import { REPORT_REASONS } from './ReportSheet';
+import { Text } from './Text';
 
 export const reportStatusLabels: Record<dto.ReportStatus, string> = {
   received: '접수',

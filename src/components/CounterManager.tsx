@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { useStore } from '../store/AppStore';
@@ -8,6 +8,7 @@ import { colors } from '../theme';
 import { Counter } from '../types';
 import { showAlert } from '../utils/alert';
 import { relative } from '../utils/format';
+import { Text, TextInput } from './Text';
 
 /** 단수 카운터 관리: 작업바 표시 여부, 순서, 삭제, 추가, 수정 */
 export function CounterManager({ projectId, counters, onClose }: { projectId: string; counters: Counter[]; onClose: () => void }) {
