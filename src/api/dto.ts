@@ -3,7 +3,6 @@
  * 서버는 snake_case를 쓰고, 화면에서 쓰는 형태(src/types.ts)로는 store에서 바꾼다.
  */
 
-export type Visibility = 'public' | 'friends' | 'private';
 export type WorkspaceStatus = 'active' | 'paused' | 'done';
 export type RequestStatus = 'pending' | 'accepted' | 'rejected' | 'cancelled';
 export type ReasonCode = 'spam' | 'abuse' | 'inappropriate' | 'privacy' | 'other';
@@ -16,7 +15,6 @@ export interface User {
   nickname: string;
   biography: string | null;
   profile_photo_object_id?: string | null;
-  visibility: Visibility;
 }
 
 export interface Session {
@@ -68,7 +66,6 @@ export interface AccountUpdate {
   handle?: string;
   nickname?: string;
   biography?: string | null;
-  visibility?: Visibility;
 }
 
 export interface Statistics {

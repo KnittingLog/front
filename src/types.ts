@@ -2,7 +2,6 @@
 export type MemberStatus = 'active' | 'paused' | 'done';
 
 /** 프로필 공개 범위: 전체 공개 / 친구 공개 / 비공개 (함께 하는 프로젝트 안에서는 항상 보임) */
-export type ProfileVisibility = 'public' | 'friends' | 'private';
 
 export interface User {
   id: string;
@@ -11,7 +10,6 @@ export interface User {
   handle: string;
   bio: string;
   color: string;
-  visibility: ProfileVisibility;
 }
 
 /** 프로젝트 자체는 이름·대표 사진·방장만 가진다. 상태·실·기록은 멤버 개인 소유 */
