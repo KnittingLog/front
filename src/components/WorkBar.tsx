@@ -12,17 +12,18 @@ import { relative, stopwatch } from '../utils/format';
 import { CounterManager } from './CounterManager';
 import { Text } from './Text';
 
+/** 지금까지 잰 시간. 화면 시계(now)가 시작 시각보다 늦게 갱신돼도 음수가 되지 않게 한다 */
 export const elapsedMs = (t: TimerState | undefined, now = Date.now()) =>
-  t ? t.accumulatedMs + (t.runningSince ? now - t.runningSince : 0) : 0;
+  t ? t.accumulatedMs + (t.runningSince ? Math.max(0, now - t.runningSince) : 0) : 0;
 
-const RING = 40;
-const STROKE = 3.5;
-/** 접힌 상태에서 보이는 카운터 수 */
+const RING = 34;
+const STROKE = 3;
+/** 기본 높이에서 보이는 카운터 수 */
 const PEEK_COUNTERS = 2;
-const HANDLE_H = 22;
-const TIMER_H = 58;
-const ROW_H = 58;
-const MANAGE_H = 40;
+const HANDLE_H = 18;
+const TIMER_H = 48;
+const ROW_H = 46;
+const MANAGE_H = 36;
 
 /** 웹에서 시트를 끌 때 마우스가 지나간 글자가 선택(드래그)되지 않게 한다 */
 const clearWebSelection = () => {
@@ -79,7 +80,7 @@ function CounterRow({ projectId, counter }: { projectId: string; counter: Counte
         disabled={counter.value <= 0}
         accessibilityLabel={`${counter.label} 빼기`}
       >
-        <Ionicons name="remove" size={20} color={counter.value <= 0 ? colors.textMuted : colors.text} />
+        <Ionicons name="remove" size={17} color={counter.value <= 0 ? colors.textMuted : colors.text} />
       </Pressable>
       <CounterRing value={counter.value} max={counter.max} />
       <Pressable
@@ -87,7 +88,7 @@ function CounterRow({ projectId, counter }: { projectId: string; counter: Counte
         onPress={() => set(counter.value + 1)}
         accessibilityLabel={`${counter.label} 더하기`}
       >
-        <Ionicons name="add" size={20} color={colors.text} />
+        <Ionicons name="add" size={17} color={colors.text} />
       </Pressable>
       <Pressable onPress={reset} style={styles.meta} hitSlop={6} accessibilityLabel={`${counter.label} 초기화`}>
         {!!counter.updatedAt && (
@@ -103,8 +104,8 @@ function CounterRow({ projectId, counter }: { projectId: string; counter: Counte
 
 /**
  * 프로젝트 상세 하단에 고정된 작업바(바텀시트): 타이머 + 단수 카운터.
- * 기본으로는 화면 하단 약 30% 높이에 카운터 2개까지 보이고,
- * 손잡이·타이머 영역을 잡고 위로 끌어당기면 나머지 카운터가 펼쳐진다.
+ * 높이는 세 단계: 최소(타이머 줄만) · 기본(카운터 2개) · 펼침(모든 카운터와 관리 버튼).
+ * 손잡이·타이머 줄을 잡고 위아래로 끌거나, 손잡이를 눌러 바꾼다.
  */
 export function WorkBar({
   projectId,
@@ -130,48 +131,65 @@ export function WorkBar({
   const [expanded, setExpanded] = useState(false);
 
   const visible = counters.filter((c) => c.visible);
-  const bottomPad = Math.max(insets.bottom, 10);
-  const chrome = HANDLE_H + TIMER_H + bottomPad + 8;
-  // 접힌 높이: 타이머 + 카운터 딱 2개 (아이폰 기준 화면의 약 30%). 카운터가 2개 이하면 관리 버튼까지 보인다.
-  const minH = chrome + PEEK_COUNTERS * ROW_H + (visible.length <= PEEK_COUNTERS ? MANAGE_H : 0);
-  // 펼친 높이: 모든 카운터 + 관리 버튼, 화면의 80%를 넘지 않게
-  const maxH = Math.max(
-    minH + MANAGE_H,
-    Math.min(Math.round(screenH * 0.8), chrome + visible.length * ROW_H + MANAGE_H),
-  );
+  const bottomPad = Math.max(insets.bottom, 8);
+  const chrome = HANDLE_H + TIMER_H + bottomPad + 4;
+  // 최소: 타이머 줄만. 기본: 카운터 2개까지 (카운터가 없으면 추가 버튼).
+  const miniH = chrome;
+  const peekH = chrome + (visible.length ? Math.min(PEEK_COUNTERS, visible.length) * ROW_H : MANAGE_H);
+  // 펼침: 모든 카운터 + 관리 버튼, 화면의 75%를 넘지 않게
+  const fullH = Math.max(peekH, Math.min(Math.round(screenH * 0.75), chrome + visible.length * ROW_H + MANAGE_H));
+  const stops = [miniH, peekH, fullH].filter((h, i, all) => all.indexOf(h) === i);
 
-  const [height] = useState(() => new Animated.Value(minH));
-  const base = useRef(minH);
-  const bounds = useRef({ minH, maxH });
-  const isOpen = useRef(false);
+  const [height] = useState(() => new Animated.Value(peekH));
+  const base = useRef(peekH);
+  const stopsRef = useRef(stops);
+  /** 현재 단계: 0 최소, 1 기본, 2 펼침 */
+  const level = useRef(1);
   const listRef = useRef<ScrollView>(null);
 
-  // 화면 크기나 카운터 수가 바뀌면 현재 상태(접힘/펼침)의 높이로 다시 맞춘다
+  // 화면 크기나 카운터 수가 바뀌면 현재 단계의 높이로 다시 맞춘다
   useEffect(() => {
-    bounds.current = { minH, maxH };
-    const target = isOpen.current ? maxH : minH;
+    stopsRef.current = [miniH, peekH, fullH];
+    const target = [miniH, peekH, fullH][level.current];
     base.current = target;
     height.setValue(target);
-    onHeight?.(minH);
-  }, [minH, maxH, height, onHeight]);
+    onHeight?.(Math.min(target, peekH));
+  }, [miniH, peekH, fullH, height, onHeight]);
 
   useEffect(() => {
     if (!running) return;
+    const first = setTimeout(() => setNow(Date.now()), 0);
     const id = setInterval(() => setNow(Date.now()), 500);
-    return () => clearInterval(id);
+    return () => {
+      clearTimeout(first);
+      clearInterval(id);
+    };
   }, [running]);
 
-  /** 손을 뗐을 때: 빠르게 튕기면 그 방향으로, 아니면 가까운 쪽(접힘/펼침)으로 붙는다 */
-  function settle(dy: number, vy: number) {
-    const { minH: lo, maxH: hi } = bounds.current;
-    const current = Math.min(hi, Math.max(lo, base.current - dy));
-    const open = vy < -0.5 ? true : vy > 0.5 ? false : current > (lo + hi) / 2;
-    const target = open ? hi : lo;
+  function goTo(lv: number) {
+    const [lo, mid, hi] = stopsRef.current;
+    const target = [lo, mid, hi][lv];
+    level.current = lv;
     base.current = target;
-    isOpen.current = open;
     Animated.spring(height, { toValue: target, useNativeDriver: false, bounciness: 0, speed: 18 }).start();
-    if (!open) listRef.current?.scrollTo({ y: 0, animated: true });
-    setExpanded(open);
+    if (lv < 2) listRef.current?.scrollTo({ y: 0, animated: true });
+    setExpanded(lv === 2);
+    onHeight?.(Math.min(target, mid));
+  }
+
+  /** 손을 뗐을 때: 거의 안 움직였으면 손잡이 탭(최소↔기본), 빠르게 튕기면 그 방향 다음 단계, 아니면 가장 가까운 단계 */
+  function settle(dy: number, vy: number) {
+    const all = stopsRef.current;
+    const current = Math.min(all[2], Math.max(all[0], base.current - dy));
+    if (Math.abs(dy) < 4) return goTo(level.current === 0 ? 1 : level.current === 1 ? 0 : 1);
+    if (vy < -0.5) return goTo(all.findIndex((h, i) => h > current + 1 || i === 2));
+    if (vy > 0.5) {
+      const below = [2, 1, 0].find((i) => all[i] < current - 1);
+      return goTo(below ?? 0);
+    }
+    let best = 0;
+    all.forEach((h, i) => Math.abs(h - current) < Math.abs(all[best] - current) && (best = i));
+    goTo(best);
   }
 
   // 제스처 핸들러는 렌더 중이 아니라 드래그할 때만 ref를 읽는다 (린터가 이를 구분하지 못해 이 줄만 예외 처리)
@@ -187,8 +205,8 @@ export function WorkBar({
       },
       onPanResponderMove: (_, g) => {
         clearWebSelection();
-        const { minH: lo, maxH: hi } = bounds.current;
-        height.setValue(Math.min(hi, Math.max(lo, base.current - g.dy)));
+        const all = stopsRef.current;
+        height.setValue(Math.min(all[2], Math.max(all[0], base.current - g.dy)));
       },
       // 끄는 도중에 아래 카운터 목록(ScrollView)이 제스처를 가져가지 못하게 한다
       onPanResponderTerminationRequest: () => false,
@@ -221,7 +239,7 @@ export function WorkBar({
               style={({ pressed }) => [styles.add, pressed && { opacity: 0.7 }]}
               accessibilityLabel="기록 직접 추가"
             >
-              <Ionicons name="create-outline" size={16} color={colors.text} />
+              <Ionicons name="create-outline" size={14} color={colors.text} />
               <Text style={styles.addText}>기록 추가</Text>
             </Pressable>
           )}
@@ -230,7 +248,7 @@ export function WorkBar({
             style={({ pressed }) => [styles.play, pressed && { opacity: 0.8 }]}
             accessibilityLabel={running ? '일시 정지' : '시작'}
           >
-            <Ionicons name={running ? 'pause' : 'play'} size={22} color="#fff" style={!running && { marginLeft: 2 }} />
+            <Ionicons name={running ? 'pause' : 'play'} size={18} color="#fff" style={!running && { marginLeft: 2 }} />
           </Pressable>
           <Pressable
             onPress={finish}
@@ -238,7 +256,7 @@ export function WorkBar({
             style={({ pressed }) => [styles.stop, pressed && { opacity: 0.7 }, ms <= 0 && { opacity: 0.4 }]}
             accessibilityLabel="타이머 종료"
           >
-            <Ionicons name="stop" size={16} color={colors.text} />
+            <Ionicons name="stop" size={14} color={colors.text} />
           </Pressable>
         </View>
       </View>
@@ -268,7 +286,7 @@ export function WorkBar({
           onClose={() => {
             setManaging(false);
             // 접힌 상태면 목록을 다시 맨 위(카운터 2개)로 맞춘다
-            setTimeout(() => !isOpen.current && listRef.current?.scrollTo({ y: 0, animated: false }), 50);
+            setTimeout(() => level.current < 2 && listRef.current?.scrollTo({ y: 0, animated: false }), 50);
           }}
         />
       )}
@@ -284,9 +302,9 @@ const styles = StyleSheet.create({
     bottom: 0,
     overflow: 'hidden',
     backgroundColor: colors.surface,
-    borderTopLeftRadius: 24,
-    borderTopRightRadius: 24,
-    paddingHorizontal: 18,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    paddingHorizontal: 16,
     shadowColor: '#000',
     shadowOpacity: 0.1,
     shadowRadius: 16,
@@ -294,21 +312,21 @@ const styles = StyleSheet.create({
     elevation: 12,
   },
   handleArea: { height: HANDLE_H, alignItems: 'center', justifyContent: 'center' },
-  handle: { width: 40, height: 5, borderRadius: 3, backgroundColor: colors.borderStrong },
-  timerRow: { height: TIMER_H, flexDirection: 'row', alignItems: 'center', gap: 10 },
+  handle: { width: 36, height: 4, borderRadius: 3, backgroundColor: colors.borderStrong },
+  timerRow: { height: TIMER_H, flexDirection: 'row', alignItems: 'center', gap: 8 },
   // userSelect: 웹에서 끌 때 숫자가 선택되지 않도록
   time: {
     flex: 1,
-    fontSize: 30,
+    fontSize: 24,
     fontWeight: '700',
     color: colors.text,
     fontVariant: ['tabular-nums'],
     userSelect: 'none',
   },
   play: {
-    width: 44,
-    height: 44,
-    borderRadius: 22,
+    width: 38,
+    height: 38,
+    borderRadius: 19,
     backgroundColor: colors.text,
     alignItems: 'center',
     justifyContent: 'center',
@@ -317,27 +335,27 @@ const styles = StyleSheet.create({
     flexDirection: 'row',
     alignItems: 'center',
     gap: 4,
-    height: 40,
-    paddingHorizontal: 12,
-    borderRadius: 12,
+    height: 34,
+    paddingHorizontal: 10,
+    borderRadius: 10,
     backgroundColor: colors.primarySoft,
-    marginRight: 8,
+    marginRight: 4,
   },
-  addText: { fontSize: 13, fontWeight: '700', color: colors.text },
+  addText: { fontSize: 12, fontWeight: '700', color: colors.text },
   stop: {
-    width: 40,
-    height: 40,
-    borderRadius: 20,
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.segmentBg,
     alignItems: 'center',
     justifyContent: 'center',
   },
   counterRow: { height: ROW_H, flexDirection: 'row', alignItems: 'center', gap: 8 },
-  counterLabel: { flex: 1, fontSize: 15, color: colors.text, userSelect: 'none' },
+  counterLabel: { flex: 1, fontSize: 14, color: colors.text, userSelect: 'none' },
   roundBtn: {
-    width: 38,
-    height: 38,
-    borderRadius: 19,
+    width: 32,
+    height: 32,
+    borderRadius: 16,
     backgroundColor: colors.segmentBg,
     alignItems: 'center',
     justifyContent: 'center',
@@ -352,8 +370,8 @@ const styles = StyleSheet.create({
     justifyContent: 'center',
     padding: 6,
   },
-  ringValue: { fontSize: 15, fontWeight: '700', color: colors.text, userSelect: 'none' },
-  meta: { width: 70, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3 },
+  ringValue: { fontSize: 13, fontWeight: '700', color: colors.text, userSelect: 'none' },
+  meta: { width: 64, flexDirection: 'row', alignItems: 'center', justifyContent: 'flex-end', gap: 3 },
   metaText: { flexShrink: 1, fontSize: 12, color: colors.textMuted },
   manage: { height: MANAGE_H, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4 },
   manageText: { fontSize: 13, color: colors.textSub, fontWeight: '600', userSelect: 'none' },
