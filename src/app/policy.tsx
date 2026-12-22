@@ -8,6 +8,7 @@ import type { dto } from '../api';
 import { Chip, IconButton } from '../components/ui';
 import { colors } from '../theme';
 import { Text } from '../components/Text';
+import { sortPolicies } from '../utils/format';
 
 type DocKey = 'terms' | 'privacy' | 'community';
 
@@ -17,10 +18,10 @@ const DOCS: Record<DocKey, { title: string; sections: { h: string; p: string }[]
     title: '이용약관',
     sections: [
       { h: '제1조 (목적)', p: '이 약관은 뜨개로그(이하 "서비스")를 이용하는 데 필요한 회원과 서비스 사이의 권리·의무와 책임을 정합니다.' },
-      { h: '제2조 (계정)', p: '회원은 아이디와 비밀번호로 계정을 만들며, 계정 정보를 안전하게 관리할 책임은 회원에게 있습니다. 타인을 사칭하거나 타인의 계정을 사용해서는 안 됩니다.' },
+      { h: '제2조 (계정)', p: '만 14세 이상만 가입할 수 있어요. 회원은 아이디와 비밀번호로 계정을 만들며, 계정 정보를 안전하게 관리할 책임은 회원에게 있습니다. 타인을 사칭하거나 타인의 계정을 사용해서는 안 됩니다.' },
       { h: '제3조 (게시물)', p: '회원이 작성한 기록·댓글의 권리는 회원에게 있습니다. 회원은 서비스 안에서 이를 표시·공유하는 데 필요한 범위에서 서비스가 이용하는 것에 동의합니다.' },
       { h: '제4조 (이용 제한)', p: '커뮤니티 가이드를 위반한 게시물은 숨김·삭제될 수 있으며, 반복되거나 심각한 위반은 계정 이용이 제한될 수 있습니다.' },
-      { h: '제5조 (탈퇴)', p: '회원은 언제든 탈퇴할 수 있으며, 탈퇴 시 관련 법령에 따라 보관해야 하는 정보를 제외한 데이터는 삭제됩니다.' },
+      { h: '제5조 (탈퇴)', p: '회원은 언제든 탈퇴할 수 있어요. 탈퇴하면 프로필과 로그인 정보가 바로 지워지고 계정은 되살릴 수 없어요. 친구와 함께 한 프로젝트의 기록·댓글은 "탈퇴한 사용자" 이름으로 남아요.' },
     ],
   },
   privacy: {
@@ -29,7 +30,7 @@ const DOCS: Record<DocKey, { title: string; sections: { h: string; p: string }[]
       { h: '수집하는 정보', p: '아이디, 닉네임, 비밀번호(암호화 저장), 한 줄 소개, 사용자가 올린 사진·기록·댓글, 친구 관계 정보.' },
       { h: '이용 목적', p: '회원 식별과 로그인, 뜨개 기록 저장과 공유, 친구·프로젝트 초대, 신고 처리와 서비스 안전 유지.' },
       { h: '공개 범위', p: '프로필을 비공개로 하면 다른 사용자가 프로필에서 내 기록을 볼 수 없습니다. 함께 하는 프로젝트 안의 기록은 프로젝트 멤버에게 보입니다.' },
-      { h: '보관 기간', p: '회원 탈퇴 시까지 보관하며, 관련 법령이 정한 경우에는 해당 기간 동안 보관합니다.' },
+      { h: '보관 기간', p: '탈퇴할 때까지 보관합니다. 직접 삭제한 게시물은 30일, 신고 처리 기록은 처리 후 180일 동안 보관한 뒤 파기합니다.' },
       { h: '문의', p: '개인정보 관련 문의는 앱 내 문의 창구로 보내 주세요.' },
     ],
   },
@@ -57,7 +58,7 @@ export default function PolicyScreen() {
     let active = true;
     server
       .policyDocuments()
-      .then((docs) => active && setServerDocs(docs))
+      .then((docs) => active && setServerDocs(sortPolicies(docs)))
       .catch(() => {});
     return () => {
       active = false;
