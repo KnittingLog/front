@@ -93,3 +93,11 @@ export const sortMemberships = (list: Membership[], logs: KnitLog[]) =>
 
 /** 4:40 (시:분) */
 export const hoursMinutes = (sec: number) => `${Math.floor(sec / 3600)}:${pad(Math.floor((sec % 3600) / 60))}`;
+
+const POLICY_ORDER = ['terms', 'privacy', 'community'];
+/** 정책 문서를 이용약관 → 개인정보처리방침 → 커뮤니티 가이드 순서로 (그 밖의 문서는 뒤로) */
+export const sortPolicies = <T extends { code: string }>(docs: T[]) =>
+  [...docs].sort((a, b) => {
+    const rank = (c: string) => (POLICY_ORDER.includes(c) ? POLICY_ORDER.indexOf(c) : POLICY_ORDER.length);
+    return rank(a.code) - rank(b.code) || a.code.localeCompare(b.code);
+  });

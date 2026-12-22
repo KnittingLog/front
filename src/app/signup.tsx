@@ -1,11 +1,15 @@
+import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
-import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { useCallback, useEffect, useState } from 'react';
+import { Pressable, StyleSheet, View } from 'react-native';
 
+import { server } from '../api';
+import type { dto } from '../api';
 import { AuthField, AuthLayout, RecoveryCodeView } from '../components/AuthForm';
 import { Button } from '../components/ui';
-import { useStore } from '../store/AppStore';
+import { POLICY_CHANGED_MESSAGE, useStore } from '../store/AppStore';
 import { colors } from '../theme';
+import { sortPolicies } from '../utils/format';
 import { ID_RE, ID_RULE, PASSWORD_MIN, normalizeId, passwordError } from '../utils/validate';
 import { Text } from '../components/Text';
 
@@ -21,6 +25,46 @@ export default function SignupScreen() {
   const [loading, setLoading] = useState(false);
   /** 가입에 성공하면 서버가 한 번만 내려주는 비밀번호 복구 코드 */
   const [recoveryCode, setRecoveryCode] = useState('');
+  /** 서버에 등록된 현재 정책 문서. null이면 아직 못 받음 */
+  const [docs, setDocs] = useState<dto.PolicyDocument[] | null>(null);
+  const [docsError, setDocsError] = useState(false);
+  /** 체크한 항목: 'age' 또는 정책 문서 id (문서가 없을 때는 'terms'·'privacy') */
+  const [agreed, setAgreed] = useState<string[]>([]);
+
+  const loadDocs = useCallback(async () => {
+    setDocsError(false);
+    try {
+      const list = sortPolicies(await server.policyDocuments());
+      setDocs(list);
+      return list;
+    } catch {
+      setDocsError(true);
+      return null;
+    }
+  }, []);
+  useEffect(() => {
+    let active = true;
+    server
+      .policyDocuments()
+      .then((list) => active && setDocs(sortPolicies(list)))
+      .catch(() => active && setDocsError(true));
+    return () => {
+      active = false;
+    };
+  }, []);
+
+  // 서버에 문서가 아직 없으면(개발 서버 등) 앱에 든 초안을 보여 주고 체크는 똑같이 받는다
+  const items: { key: string; label: string; doc?: string }[] = [
+    { key: 'age', label: '만 14세 이상이에요' },
+    ...(docs && docs.length
+      ? docs.map((d) => ({ key: d.id, label: `${d.title} 동의`, doc: d.code }))
+      : [
+          { key: 'terms', label: '이용약관 동의', doc: 'terms' },
+          { key: 'privacy', label: '개인정보처리방침 동의', doc: 'privacy' },
+        ]),
+  ];
+  const allAgreed = items.every((it) => agreed.includes(it.key));
+  const toggle = (key: string) => setAgreed((a) => (a.includes(key) ? a.filter((k) => k !== key) : [...a, key]));
 
   const id = normalizeId(username);
   const h = normalizeId(handle);
@@ -36,12 +80,25 @@ export default function SignupScreen() {
 
   const submit = async () => {
     setSubmitted(true);
-    if (!valid) return;
+    if (!valid || !allAgreed || loading) return;
     setLoading(true);
-    const result = await actions.signup(id, h, password, name.trim());
+    // 문서를 아직 못 받았으면 한 번 더 받아 본다 (받지 못하면 가입할 수 없다)
+    const current = docs ?? (await loadDocs());
+    if (!current) {
+      setLoading(false);
+      setServerError('약관을 불러오지 못했어요. 네트워크를 확인하고 다시 시도해 주세요.');
+      return;
+    }
+    const result = await actions.signup(id, h, password, name.trim(), current.map((d) => d.id));
     setLoading(false);
-    if ('error' in result) setServerError(result.error);
-    else setRecoveryCode(result.recoveryCode);
+    if ('error' in result) {
+      setServerError(result.error);
+      // 약관이 바뀌었으면 새 문서를 받고 다시 체크하게 한다
+      if (result.error === POLICY_CHANGED_MESSAGE) {
+        setAgreed((a) => a.filter((k) => k === 'age'));
+        void loadDocs();
+      }
+    } else setRecoveryCode(result.recoveryCode);
   };
 
   if (recoveryCode) {
@@ -89,10 +146,47 @@ export default function SignupScreen() {
         returnKeyType="go"
         onSubmitEditing={submit}
       />
-      <Text style={styles.terms}>
-        가입하면 <Text style={styles.termsLink} onPress={() => router.push('/policy?doc=terms')}>이용약관</Text>과{' '}
-        <Text style={styles.termsLink} onPress={() => router.push('/policy?doc=privacy')}>개인정보처리방침</Text>에 동의하게 돼요.
-      </Text>
+      <View style={styles.agree}>
+        <Pressable
+          onPress={() => setAgreed(allAgreed ? [] : items.map((it) => it.key))}
+          style={styles.agreeAll}
+          accessibilityRole="checkbox"
+          accessibilityState={{ checked: allAgreed }}
+        >
+          <Check on={allAgreed} />
+          <Text style={styles.agreeAllText}>모두 동의해요</Text>
+        </Pressable>
+        {items.map((it) => {
+          const on = agreed.includes(it.key);
+          return (
+            <View key={it.key} style={styles.agreeRow}>
+              <Pressable
+                onPress={() => toggle(it.key)}
+                style={styles.agreeHit}
+                accessibilityRole="checkbox"
+                accessibilityState={{ checked: on }}
+                accessibilityLabel={`${it.label} (필수)`}
+              >
+                <Check on={on} small />
+                <Text style={styles.agreeText}>
+                  {it.label} <Text style={styles.required}>(필수)</Text>
+                </Text>
+              </Pressable>
+              {it.doc && (
+                <Text style={styles.view} onPress={() => router.push(`/policy?doc=${it.doc}`)} accessibilityRole="link">
+                  보기
+                </Text>
+              )}
+            </View>
+          );
+        })}
+        {docsError && (
+          <Text style={styles.agreeError} onPress={() => void loadDocs()}>
+            약관을 불러오지 못했어요. 눌러서 다시 시도
+          </Text>
+        )}
+        {submitted && !allAgreed && <Text style={styles.agreeError}>필수 항목에 모두 동의해 주세요.</Text>}
+      </View>
       <Button title={loading ? '가입 중…' : '가입하기'} onPress={submit} disabled={loading} style={{ marginTop: 8 }} />
 
       <View style={styles.row}>
@@ -109,6 +203,41 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row', justifyContent: 'center', gap: 6, marginTop: 20 },
   muted: { fontSize: 14, color: colors.textSub },
   link: { fontSize: 14, fontWeight: '700', color: colors.primary },
-  terms: { fontSize: 12, lineHeight: 18, color: colors.textSub, textAlign: 'center', marginTop: 4, marginBottom: 4 },
-  termsLink: { color: colors.primary, textDecorationLine: 'underline' },
+  agree: { backgroundColor: colors.surface, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6, marginTop: 4, marginBottom: 12 },
+  agreeAll: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    paddingVertical: 10,
+    borderBottomWidth: 1,
+    borderColor: colors.border,
+    marginBottom: 4,
+  },
+  agreeAllText: { fontSize: 15, fontWeight: '700', color: colors.text },
+  agreeRow: { flexDirection: 'row', alignItems: 'center' },
+  agreeHit: { flex: 1, flexDirection: 'row', alignItems: 'center', gap: 10, paddingVertical: 8 },
+  agreeText: { fontSize: 14, color: colors.text },
+  required: { color: colors.textSub },
+  view: { fontSize: 13, color: colors.textSub, textDecorationLine: 'underline', padding: 8 },
+  agreeError: { fontSize: 12, color: colors.danger, paddingVertical: 6 },
 });
+
+function Check({ on, small }: { on: boolean; small?: boolean }) {
+  const size = small ? 20 : 24;
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: 6,
+        borderWidth: on ? 0 : 1.5,
+        borderColor: colors.borderStrong,
+        backgroundColor: on ? colors.primary : colors.surface,
+        alignItems: 'center',
+        justifyContent: 'center',
+      }}
+    >
+      {on && <Ionicons name="checkmark" size={small ? 14 : 16} color="#fff" />}
+    </View>
+  );
+}

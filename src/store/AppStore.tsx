@@ -49,6 +49,9 @@ export const REACTIONS: { code: dto.EmojiCode; emoji: string }[] = [
 const emojiOf = (code: string) => REACTIONS.find((r) => r.code === code)?.emoji ?? code;
 const codeOf = (emoji: string) => REACTIONS.find((r) => r.emoji === emoji)?.code;
 
+/** 가입 중에 약관이 새로 등록·변경된 경우 */
+export const POLICY_CHANGED_MESSAGE = '약관이 방금 바뀌었어요. 새 약관을 확인하고 다시 동의해 주세요.';
+
 // 흰 글자가 잘 보이는 차분한 색 (대비 4.5:1 이상)
 const USER_COLORS = ['#E8472B', '#34405E', '#5B6478', '#6A5F83', '#3F6B5C', '#8A5A44', '#2F5D8A', '#7A4F6D'];
 
@@ -682,16 +685,16 @@ const actions = {
     handle: string,
     password: string,
     name: string,
+    /** 가입 화면에서 사용자가 보고 동의한 정책 문서 id. 서버에 등록된 문서가 없으면 빈 목록 */
+    policyDocumentIds: string[],
   ): Promise<{ error: string } | { recoveryCode: string }> => {
     try {
-      // 서버에 등록된 약관이 있으면 전부 동의하고, 없으면 빈 목록으로 가입한다
-      const docs = await server.policyDocuments();
       const session = await server.register({
         login_id: username,
         handle,
         nickname: name,
         password,
-        policy_document_ids: docs.map((d) => d.id),
+        policy_document_ids: policyDocumentIds,
       });
       await setTokens({ access: session.access_token, refresh: session.refresh_token });
       pendingUser = session.user;
@@ -701,6 +704,7 @@ const actions = {
       if (code === 'IDENTIFIER_RESERVED') return { error: '이미 사용 중인 로그인 아이디 또는 계정 ID예요.' };
       if (code === 'INVALID_PASSWORD') return { error: INVALID_PASSWORD_MESSAGE };
       if (code === 'INVALID_IDENTIFIER') return { error: '아이디 형식이 올바르지 않아요.' };
+      if (code === 'INVALID_POLICY_CONSENT') return { error: POLICY_CHANGED_MESSAGE };
       return { error: messageOf(e) };
     }
   },
