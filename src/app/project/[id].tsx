@@ -1,19 +1,29 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { EditorMode, LogEditor } from '../../components/LogEditor';
-import { LogItem } from '../../components/LogItem';
+import { LogRow } from '../../components/LogRow';
 import { OwnerTag } from '../../components/ProjectCard';
 import { EditProjectSheet, InviteSheet, StatusSheet, TransferSheet } from '../../components/ProjectSheets';
 import { WorkBar } from '../../components/WorkBar';
-import { ActionMenu, Avatar, Button, EmptyState, IconButton, MenuItem, StatusBadge, monoText } from '../../components/ui';
+import { ActionMenu, Button, EmptyState, IconButton, MenuItem, StatusBadge } from '../../components/ui';
 import { LogInput, membersOf, useStore } from '../../store/AppStore';
 import { colors, fonts } from '../../theme';
 import { showAlert } from '../../utils/alert';
 import { hoursMinutes, period } from '../../utils/format';
+import { Text } from '../../components/Text';
+
+/** 받침이 있으면 '과', 없으면 '와' (지은과, 하늘과, 세아와) */
+const withParticle = (name: string) => {
+  const c = name.charCodeAt(name.length - 1) - 0xac00;
+  return c >= 0 && c < 11172 && c % 28 !== 0 ? '과' : '와';
+};
+
+/** 멤버 필터의 '모두' */
+const ALL = 'all';
 
 type SheetName = 'menu' | 'edit' | 'invite' | 'transfer' | 'status' | 'member' | null;
 
@@ -27,7 +37,8 @@ export default function ProjectDetailScreen() {
   const others = members.filter((m) => m.userId !== state.meId);
   const shared = members.length > 1;
 
-  const [viewId, setViewId] = useState(state.meId);
+  // '모두'를 기본으로 멤버 전원의 기록을 시간순으로 본다
+  const [viewId, setViewId] = useState<string>(ALL);
   const [editor, setEditor] = useState<EditorMode | null>(null);
   const [sheet, setSheet] = useState<SheetName>(null);
   const [barHeight, setBarHeight] = useState(0);
@@ -46,9 +57,9 @@ export default function ProjectDetailScreen() {
     return (
       <View style={[styles.flex, { paddingTop: insets.top + 40 }]}>
         {loaded ? (
-          <EmptyState emoji="🧶" title="프로젝트를 찾을 수 없어요" desc="삭제됐거나 참여하지 않은 프로젝트예요." />
+          <EmptyState title="프로젝트를 찾을 수 없어요" desc="삭제됐거나 참여하지 않은 프로젝트예요." />
         ) : (
-          <EmptyState emoji="🧶" title="불러오는 중…" />
+          <EmptyState title="불러오는 중…" />
         )}
         <Button title="돌아가기" variant="outline" onPress={() => router.back()} style={{ alignSelf: 'center' }} />
       </View>
@@ -56,19 +67,31 @@ export default function ProjectDetailScreen() {
   }
 
   const isOwner = project.ownerId === state.meId;
-  // 보고 있던 멤버가 나가거나 추방되면 내 기록으로 돌아온다
-  const viewing = members.find((m) => m.userId === viewId) ?? me;
+  const viewAll = viewId === ALL || !shared;
+  // 보고 있던 멤버가 나가거나 추방되면 '모두'로 돌아온다
+  const viewing = viewAll ? me : (members.find((m) => m.userId === viewId) ?? me);
   const viewingMe = viewing.userId === state.meId;
   const viewUser = state.users[viewing.userId];
-  const hidden = !viewingMe && state.hiddenIds.includes(viewing.userId);
+  const hidden = !viewAll && !viewingMe && state.hiddenIds.includes(viewing.userId);
   const logs = hidden
     ? []
     : state.logs
-        .filter((l) => l.projectId === project.id && l.authorId === viewing.userId)
+        .filter(
+          (l) =>
+            l.projectId === project.id &&
+            (viewAll ? !state.hiddenIds.includes(l.authorId) : l.authorId === viewing.userId),
+        )
         .sort((a, b) => b.startedAt.localeCompare(a.startedAt));
-  const totalSec = logs.reduce((s, l) => s + l.durationSec, 0);
-  const ended = viewing.status === 'done';
-  const showBar = viewingMe && !ended;
+  const myTotal = state.logs
+    .filter((l) => l.projectId === project.id && l.authorId === state.meId)
+    .reduce((s, l) => s + l.durationSec, 0);
+  const viewTotal = logs.reduce((s, l) => s + l.durationSec, 0);
+  const ended = me.status === 'done';
+  const showBar = !ended;
+  const othersNames = others.map((m) => state.users[m.userId]?.name).filter(Boolean);
+  const subtitle = [me.yarn, me.needle, othersNames.length ? `${othersNames.join(', ')}${withParticle(othersNames[othersNames.length - 1]!)} 함께` : '']
+    .filter(Boolean)
+    .join(' · ');
 
   // ── 프로젝트 메뉴 ──
   const leave = () => {
@@ -173,91 +196,72 @@ export default function ProjectDetailScreen() {
     <KeyboardAvoidingView style={styles.flex} behavior={Platform.OS === 'ios' ? 'padding' : undefined}>
       {/* 헤더 */}
       <View style={[styles.header, { paddingTop: insets.top + 8 }]}>
-        <IconButton name="chevron-back" onPress={() => router.back()} size={26} />
-        <View style={{ flex: 1, marginLeft: 6, gap: 3 }}>
+        <IconButton name="chevron-back" onPress={() => router.back()} size={24} accessibilityLabel="뒤로" />
+        <Pressable style={{ flex: 1, marginLeft: 4 }} onPress={() => setSheet('edit')} accessibilityLabel="실과 바늘 정보 고치기">
           <Text style={styles.title} numberOfLines={1}>
             {project.title}
           </Text>
-          <OwnerTag ownerId={project.ownerId} />
-        </View>
+          <Text style={styles.subtitle} numberOfLines={1}>
+            {subtitle || '실·바늘 정보를 입력해 보세요'}
+          </Text>
+        </Pressable>
         <StatusBadge status={me.status} onPress={() => setSheet('status')} />
         <IconButton
           name="ellipsis-horizontal"
           onPress={() => setSheet('menu')}
-          style={{ marginLeft: 6 }}
+          style={{ marginLeft: 8 }}
           accessibilityLabel="프로젝트 메뉴"
         />
       </View>
 
       <ScrollView contentContainerStyle={{ paddingBottom: (showBar ? barHeight : insets.bottom) + 40 }} keyboardShouldPersistTaps="handled">
-        {/* 진행 현황: 맨 위 멤버 아이콘을 눌러 각자의 기록을 본다 */}
-        <View style={[styles.progressBox, ended && styles.progressDone]}>
-          {shared && (
-            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.members}>
-              {members.map((m) => {
-                const u = state.users[m.userId];
-                const on = m.userId === viewing.userId;
-                const done = m.status === 'done';
-                return (
-                  <Pressable key={m.userId} onPress={() => setViewId(m.userId)} style={[styles.member, on && styles.memberOn]}>
-                    <Avatar user={u} size={26} gray={done} style={on ? { borderWidth: 1.5, borderColor: '#fff' } : undefined} />
-                    <Text style={[styles.memberName, on && { color: '#fff' }, done && !on && { color: colors.textMuted }]}>
-                      {u?.name}
-                    </Text>
-                    {m.userId === state.meId && <Text style={[styles.meTag, on && { color: 'rgba(255,255,255,0.75)' }]}>(나)</Text>}
-                    {m.userId === project.ownerId && <Text style={{ fontSize: 11 }}>👑</Text>}
-                  </Pressable>
-                );
-              })}
-              {isOwner && (
-                <Pressable onPress={() => setSheet('invite')} style={[styles.member, styles.memberAdd]} accessibilityLabel="친구 초대">
-                  <Ionicons name="add" size={18} color={colors.primary} />
-                  <Text style={[styles.memberName, { color: colors.primary }]}>초대</Text>
-                </Pressable>
+        {/* 한 줄 요약: 내 누적 시간 · 기간 */}
+        <View style={styles.summary}>
+          <Text style={styles.summaryText} numberOfLines={1}>
+            누적 <Text style={styles.mono}>{hoursMinutes(myTotal)}</Text> · {period(me)}
+          </Text>
+          <OwnerTag ownerId={project.ownerId} />
+        </View>
+
+        {/* 멤버별로 걸러 보기 + 달력 */}
+        <View style={styles.tabsRow}>
+          <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.tabs}>
+            {shared &&
+              [{ id: ALL, name: '모두' }, ...members.map((m) => ({ id: m.userId, name: m.userId === state.meId ? '나' : (state.users[m.userId]?.name ?? '') }))].map(
+                (t) => {
+                  const on = viewAll ? t.id === ALL : t.id === viewing.userId;
+                  return (
+                    <Pressable key={t.id} onPress={() => setViewId(t.id)} style={[styles.tab, on && styles.tabOn]} accessibilityState={{ selected: on }}>
+                      <Text style={[styles.tabText, on && styles.tabTextOn]}>{t.name}</Text>
+                    </Pressable>
+                  );
+                },
               )}
-            </ScrollView>
-          )}
-          <View style={styles.progressRow}>
-            <View style={{ flex: 1, gap: 4 }}>
-              <Text style={styles.progressTitle}>{viewingMe ? '나' : viewUser?.name}의 진행상황</Text>
-              <Text style={styles.period}>{period(viewing)}</Text>
-              <Text style={monoText}>기록 {logs.length}개</Text>
-              <Pressable onPress={() => setSheet('edit')} disabled={!viewingMe} style={styles.yarnRow} hitSlop={4}>
-                <Text style={[monoText, { fontSize: 12, flexShrink: 1 }]} numberOfLines={2}>
-                  {[viewing.yarn, viewing.needle].filter(Boolean).join(' · ') ||
-                    (viewingMe ? '실·바늘 정보를 입력해 보세요' : '실 정보 없음')}
-                </Text>
-                {viewingMe && <Ionicons name="pencil" size={12} color={colors.textMuted} />}
+            {!shared && <Text style={styles.tabTextOn}>기록 {logs.length}</Text>}
+            {isOwner && (
+              <Pressable onPress={() => setSheet('invite')} style={styles.tab} accessibilityLabel="친구 초대">
+                <Ionicons name="person-add-outline" size={15} color={colors.textSub} />
               </Pressable>
-            </View>
-            <View style={[styles.timeBox, ended && styles.timeBoxDone]}>
-              <Text style={[styles.timeNum, ended && { color: colors.textSub }]}>{hoursMinutes(totalSec)}</Text>
-              <Text style={[styles.timeUnit, ended && { color: colors.textSub }]}>누적 시간</Text>
-            </View>
-          </View>
+            )}
+          </ScrollView>
+          <Pressable onPress={() => router.push(`/calendar/${project.id}`)} hitSlop={8} accessibilityLabel="뜨개 달력 보기">
+            <Text style={styles.link}>달력 보기</Text>
+          </Pressable>
         </View>
 
         <View style={styles.content}>
-          {viewingMe ? (
-            ended ? (
-              <View style={styles.notice}>
-                <Ionicons name="flag-outline" size={16} color={colors.textSub} />
-                <Text style={styles.noticeText}>종료한 프로젝트예요. 상태를 진행중으로 바꾸면 이어서 기록할 수 있어요.</Text>
-              </View>
-            ) : (
-              <View style={{ gap: 10, marginBottom: 24 }}>
-                <Button title="기록 직접 추가" icon="create-outline" variant="soft" onPress={() => setEditor({ kind: 'manual' })} />
-                {!shared && isOwner && (
-                  <Pressable onPress={() => setSheet('invite')} style={styles.shareHint}>
-                    <Ionicons name="people-outline" size={16} color={colors.primary} />
-                    <Text style={styles.shareHintText}>친구를 초대하면 서로의 기록을 함께 볼 수 있어요</Text>
-                    <Ionicons name="chevron-forward" size={14} color={colors.primary} />
-                  </Pressable>
-                )}
-              </View>
-            )
-          ) : (
+          {ended && (
+            <View style={styles.notice}>
+              <Ionicons name="flag-outline" size={16} color={colors.textSub} />
+              <Text style={styles.noticeText}>종료한 프로젝트예요. 상태를 진행중으로 바꾸면 이어서 기록할 수 있어요.</Text>
+            </View>
+          )}
+
+          {!viewAll && !viewingMe && (
             <>
+              <Text style={styles.memberLine}>
+                {viewUser?.name} · 기록 {logs.length}개 · <Text style={styles.mono}>{hoursMinutes(viewTotal)}</Text> · {period(viewing)}
+              </Text>
               <View style={styles.memberActions}>
                 <Button small variant="outline" icon="person-outline" title="프로필" onPress={() => router.push(`/user/${viewing.userId}`)} />
                 {!hidden &&
@@ -268,38 +272,35 @@ export default function ProjectDetailScreen() {
                   ) : (
                     <Button small icon="person-add-outline" title="친구 추가" onPress={() => actions.sendFriendRequest(viewing.userId)} />
                   ))}
-                {isOwner && (
-                  <Button small variant="ghost" icon="ellipsis-horizontal" title="관리" onPress={() => setSheet('member')} />
-                )}
+                {isOwner && <Button small variant="ghost" icon="ellipsis-horizontal" title="관리" onPress={() => setSheet('member')} />}
               </View>
-              {ended && (
-                <View style={styles.endedBanner}>
-                  <Text style={styles.endedText}>프로젝트 종료 유저입니다!</Text>
-                </View>
-              )}
+              {viewing.status === 'done' && <Text style={styles.endedText}>프로젝트를 마친 멤버예요</Text>}
             </>
           )}
 
+          {!shared && !ended && isOwner && logs.length > 0 && (
+            <Pressable onPress={() => setSheet('invite')} style={styles.shareHint}>
+              <Ionicons name="people-outline" size={16} color={colors.textSub} />
+              <Text style={styles.shareHintText}>친구를 초대하면 서로의 기록을 함께 볼 수 있어요</Text>
+              <Ionicons name="chevron-forward" size={14} color={colors.textSub} />
+            </Pressable>
+          )}
+
           {hidden ? (
-            <EmptyState emoji="🚫" title="차단한 사용자의 기록은 보이지 않아요" />
+            <EmptyState title="차단한 사용자의 기록은 보이지 않아요" />
           ) : logs.length === 0 ? (
             <EmptyState
-              emoji="📝"
               title="아직 기록이 없어요"
-              desc={viewingMe ? '타이머로 뜨개를 시작하거나 기록을 직접 추가해 보세요.' : `${viewUser?.name}님의 기록을 기다려요.`}
+              desc={viewAll || viewingMe ? '타이머로 뜨개를 시작하거나 기록을 추가해 보세요.' : `${viewUser?.name}님의 기록을 기다려요.`}
             />
           ) : (
-            <View style={!viewingMe && ended ? { opacity: 0.75 } : undefined}>
-              {logs.map((l, i) => (
-                <LogItem
-                  key={l.id}
-                  log={l}
-                  isLast={i === logs.length - 1}
-                  onEdit={viewingMe ? () => setEditor({ kind: 'edit', log: l }) : undefined}
-                />
+            <View style={{ gap: 8 }}>
+              {logs.map((l) => (
+                <LogRow key={l.id} log={l} />
               ))}
             </View>
           )}
+
         </View>
       </ScrollView>
 
@@ -309,6 +310,7 @@ export default function ProjectDetailScreen() {
           projectId={project.id}
           counters={me.counters}
           onHeight={setBarHeight}
+          onAddLog={() => setEditor({ kind: 'manual' })}
           onFinish={(startedAt, durationSec) => setEditor({ kind: 'timer', startedAt, durationSec })}
         />
       )}
@@ -339,56 +341,31 @@ export default function ProjectDetailScreen() {
 
 const styles = StyleSheet.create({
   flex: { flex: 1, backgroundColor: colors.bg },
-  header: {
+  header: { flexDirection: 'row', alignItems: 'center', paddingHorizontal: 12, paddingBottom: 8 },
+  title: { fontSize: 20, fontWeight: '700', color: colors.text },
+  subtitle: { fontSize: 12, color: colors.textSub, marginTop: 2 },
+  summary: {
     flexDirection: 'row',
     alignItems: 'center',
+    justifyContent: 'space-between',
+    gap: 8,
+    marginHorizontal: 20,
+    marginTop: 4,
+    paddingHorizontal: 16,
+    paddingVertical: 12,
     backgroundColor: colors.surface,
-    paddingHorizontal: 14,
-    paddingBottom: 14,
-  },
-  title: { fontSize: 20, fontWeight: '700', color: colors.text, fontFamily: fonts.serif },
-  progressBox: {
-    backgroundColor: colors.primarySoft,
-    borderTopWidth: 1,
-    borderBottomWidth: 1,
-    borderColor: '#F3DDD3',
-    paddingVertical: 18,
-  },
-  progressDone: { backgroundColor: '#F2EFEC', borderColor: colors.border },
-  members: { gap: 8, paddingHorizontal: 20, marginBottom: 16 },
-  member: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    gap: 6,
-    backgroundColor: colors.surface,
-    paddingLeft: 6,
-    paddingRight: 14,
-    paddingVertical: 6,
-    borderRadius: 999,
-  },
-  memberOn: { backgroundColor: colors.primary },
-  memberAdd: { paddingLeft: 10, borderWidth: 1, borderStyle: 'dashed', borderColor: colors.primaryMuted },
-  memberName: { fontSize: 15, fontWeight: '700', color: colors.text },
-  meTag: { fontSize: 12, color: colors.textSub, fontWeight: '600' },
-  progressRow: { flexDirection: 'row', alignItems: 'center', gap: 12, paddingHorizontal: 20 },
-  progressTitle: { fontSize: 16, fontWeight: '700', color: colors.text },
-  period: { fontFamily: fonts.mono, fontSize: 13, fontWeight: '700', color: colors.primary },
-  yarnRow: { flexDirection: 'row', alignItems: 'center', gap: 4 },
-  timeBox: {
-    minWidth: 84,
-    height: 76,
-    paddingHorizontal: 10,
     borderRadius: 16,
-    borderWidth: 1.5,
-    borderColor: colors.primaryMuted,
-    backgroundColor: '#FBE3D8',
-    alignItems: 'center',
-    justifyContent: 'center',
   },
-  timeBoxDone: { borderColor: colors.borderStrong, backgroundColor: colors.chipBg },
-  timeNum: { fontFamily: fonts.mono, fontSize: 22, fontWeight: '700', color: colors.primary },
-  timeUnit: { fontSize: 11, color: colors.primary, marginTop: 2 },
-  content: { paddingHorizontal: 20, paddingTop: 20 },
+  summaryText: { flexShrink: 1, fontSize: 13, color: colors.textSub },
+  mono: { fontFamily: fonts.monoBold, color: colors.text },
+  tabsRow: { flexDirection: 'row', alignItems: 'center', paddingLeft: 20, paddingRight: 20, marginTop: 14 },
+  tabs: { gap: 16, alignItems: 'center', paddingRight: 12 },
+  tab: { paddingVertical: 6, borderBottomWidth: 2, borderColor: 'transparent' },
+  tabOn: { borderColor: colors.text },
+  tabText: { fontSize: 14, color: colors.textSub },
+  tabTextOn: { fontSize: 14, fontWeight: '700', color: colors.text },
+  link: { fontSize: 13, color: colors.textSub },
+  content: { paddingHorizontal: 20, paddingTop: 12 },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -396,9 +373,12 @@ const styles = StyleSheet.create({
     backgroundColor: colors.chipBg,
     padding: 12,
     borderRadius: 12,
-    marginBottom: 20,
+    marginBottom: 12,
   },
   noticeText: { flex: 1, color: colors.textSub, fontSize: 13, lineHeight: 18 },
+  memberLine: { fontSize: 13, color: colors.textSub, marginBottom: 10 },
+  memberActions: { flexDirection: 'row', gap: 8, marginBottom: 12, flexWrap: 'wrap' },
+  endedText: { fontSize: 13, fontWeight: '700', color: colors.textSub, marginBottom: 12 },
   shareHint: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -406,18 +386,8 @@ const styles = StyleSheet.create({
     paddingVertical: 10,
     paddingHorizontal: 12,
     borderRadius: 12,
-    borderWidth: 1,
-    borderStyle: 'dashed',
-    borderColor: colors.primaryMuted,
+    backgroundColor: colors.surface,
+    marginBottom: 12,
   },
-  shareHintText: { flex: 1, fontSize: 13, color: colors.primary },
-  memberActions: { flexDirection: 'row', gap: 8, marginBottom: 16, flexWrap: 'wrap' },
-  endedBanner: {
-    backgroundColor: colors.chipBg,
-    borderRadius: 12,
-    paddingVertical: 10,
-    alignItems: 'center',
-    marginBottom: 18,
-  },
-  endedText: { fontSize: 14, fontWeight: '700', color: colors.textSub },
+  shareHintText: { flex: 1, fontSize: 13, color: colors.textSub },
 });

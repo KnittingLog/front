@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import * as ImagePicker from 'expo-image-picker';
 import { useState } from 'react';
-import { Alert, Image, Platform, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Image, Platform, Pressable, StyleSheet, View } from 'react-native';
 
 import { membersOf, useStore } from '../store/AppStore';
 import { colors, statusStyles } from '../theme';
 import { MemberStatus, Membership, Project } from '../types';
 import { showAlert } from '../utils/alert';
 import { Avatar, Button, Sheet, statusDescriptions } from './ui';
+import { Text, TextInput } from './Text';
 
 const PICKER_OPTIONS: ImagePicker.ImagePickerOptions = {
   mediaTypes: ['images'],

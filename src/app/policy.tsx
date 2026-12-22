@@ -1,12 +1,13 @@
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { server } from '../api';
 import type { dto } from '../api';
 import { Chip, IconButton } from '../components/ui';
 import { colors } from '../theme';
+import { Text } from '../components/Text';
 
 type DocKey = 'terms' | 'privacy' | 'community';
 

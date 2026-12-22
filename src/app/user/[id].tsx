@@ -1,16 +1,17 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router, useLocalSearchParams } from 'expo-router';
 import { useEffect, useMemo, useState } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LogItem } from '../../components/LogItem';
+import { LogRow } from '../../components/LogRow';
 import { ReportSheet } from '../../components/ReportSheet';
 import { ActionMenu, Avatar, Button, EmptyState, IconButton, MenuItem, monoText } from '../../components/ui';
 import { canViewProfileLogs, useStore, visibilityLabels } from '../../store/AppStore';
 import { colors, fonts, shadow } from '../../theme';
 import { showAlert } from '../../utils/alert';
 import { hoursMinutes } from '../../utils/format';
+import { Text } from '../../components/Text';
 
 export default function UserProfileScreen() {
   const { id } = useLocalSearchParams<{ id: string }>();
@@ -49,7 +50,7 @@ export default function UserProfileScreen() {
     return (
       <View style={styles.flex}>
         {header}
-        {loaded ? <EmptyState emoji="🤷" title="사용자를 찾을 수 없어요" /> : <EmptyState emoji="🧶" title="불러오는 중…" />}
+        {loaded ? <EmptyState title="사용자를 찾을 수 없어요" /> : <EmptyState title="불러오는 중…" />}
       </View>
     );
   }
@@ -136,31 +137,23 @@ export default function UserProfileScreen() {
 
         {blockedByMe ? (
           <View style={{ alignItems: 'center' }}>
-            <EmptyState emoji="🚫" title="차단한 사용자예요" desc="차단을 해제하면 다시 프로필을 볼 수 있어요." />
+            <EmptyState title="차단한 사용자예요" desc="차단을 해제하면 다시 프로필을 볼 수 있어요." />
             <Button small variant="outline" title="차단 해제" onPress={() => actions.unblock(id)} />
           </View>
         ) : blockedMe ? (
-          <EmptyState emoji="🚫" title="프로필을 볼 수 없어요" />
+          <EmptyState title="프로필을 볼 수 없어요" />
         ) : (
           <>
             <View>
               {!canSeeLogs ? (
                   <EmptyState
-                    emoji="🔒"
                     title={user.visibility === 'friends' ? '친구에게만 공개된 프로필이에요' : '비공개 프로필이에요'}
                     desc="함께 하는 프로젝트가 있다면 그 프로젝트 안에서는 기록을 볼 수 있어요."
                   />
                 ) : logs.length === 0 ? (
-                  <EmptyState emoji="📝" title="아직 기록이 없어요" />
+                  <EmptyState title="아직 기록이 없어요" />
                 ) : (
-                  logs.map((l, i) => (
-                    <LogItem
-                      key={l.id}
-                      log={l}
-                      isLast={i === logs.length - 1}
-                      projectTitle={state.projects.find((p) => p.id === l.projectId)?.title}
-                    />
-                  ))
+                  <View style={{ gap: 8 }}>{logs.map((l) => (<LogRow key={l.id} log={l} title={state.projects.find((p) => p.id === l.projectId)?.title ?? undefined} />))}</View>
               )}
             </View>
           </>

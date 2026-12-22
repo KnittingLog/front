@@ -1,16 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect, useRef, useState } from 'react';
-import {
-  Animated,
-  PanResponder,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  useWindowDimensions,
-  View,
-} from 'react-native';
+import { Animated, PanResponder, Platform, Pressable, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import Svg, { Circle } from 'react-native-svg';
 
@@ -20,6 +10,7 @@ import { Counter, TimerState } from '../types';
 import { showAlert } from '../utils/alert';
 import { relative, stopwatch } from '../utils/format';
 import { CounterManager } from './CounterManager';
+import { Text } from './Text';
 
 export const elapsedMs = (t: TimerState | undefined, now = Date.now()) =>
   t ? t.accumulatedMs + (t.runningSince ? now - t.runningSince : 0) : 0;
@@ -120,11 +111,14 @@ export function WorkBar({
   counters,
   onFinish,
   onHeight,
+  onAddLog,
 }: {
   projectId: string;
   counters: Counter[];
   onFinish: (startedAt: number, durationSec: number) => void;
   onHeight?: (h: number) => void;
+  /** 타이머 없이 기록을 직접 추가 */
+  onAddLog?: () => void;
 }) {
   const insets = useSafeAreaInsets();
   const { height: screenH } = useWindowDimensions();
@@ -221,6 +215,16 @@ export function WorkBar({
         </View>
         <View style={styles.timerRow}>
           <Text style={[styles.time, running && { color: colors.primary }]}>{stopwatch(ms)}</Text>
+          {onAddLog && (
+            <Pressable
+              onPress={onAddLog}
+              style={({ pressed }) => [styles.add, pressed && { opacity: 0.7 }]}
+              accessibilityLabel="기록 직접 추가"
+            >
+              <Ionicons name="create-outline" size={16} color={colors.text} />
+              <Text style={styles.addText}>기록 추가</Text>
+            </Pressable>
+          )}
           <Pressable
             onPress={() => (running ? actions.timerPause(projectId) : actions.timerStart(projectId))}
             style={({ pressed }) => [styles.play, pressed && { opacity: 0.8 }]}
@@ -309,6 +313,17 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     justifyContent: 'center',
   },
+  add: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    height: 40,
+    paddingHorizontal: 12,
+    borderRadius: 12,
+    backgroundColor: colors.primarySoft,
+    marginRight: 8,
+  },
+  addText: { fontSize: 13, fontWeight: '700', color: colors.text },
   stop: {
     width: 40,
     height: 40,

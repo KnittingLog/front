@@ -1,13 +1,14 @@
 import { router } from 'expo-router';
 import { useMemo } from 'react';
-import { ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { LogItem } from '../components/LogItem';
+import { LogRow } from '../components/LogRow';
 import { EmptyState, IconButton } from '../components/ui';
 import { useStore } from '../store/AppStore';
 import { colors } from '../theme';
 import { duration } from '../utils/format';
+import { Text } from '../components/Text';
 
 /** 내 기록 모아보기: 프로젝트 구분 없이 시간순 */
 export default function MyLogsScreen() {
@@ -31,16 +32,9 @@ export default function MyLogsScreen() {
           기록 {logs.length}개 · 총 {duration(total)}
         </Text>
         {logs.length === 0 ? (
-          <EmptyState emoji="📝" title="아직 기록이 없어요" />
+          <EmptyState title="아직 기록이 없어요" />
         ) : (
-          logs.map((l, i) => (
-            <LogItem
-              key={l.id}
-              log={l}
-              isLast={i === logs.length - 1}
-              projectTitle={state.projects.find((p) => p.id === l.projectId)?.title}
-            />
-          ))
+          <View style={{ gap: 8 }}>{logs.map((l) => (<LogRow key={l.id} log={l} title={state.projects.find((p) => p.id === l.projectId)?.title ?? undefined} />))}</View>
         )}
       </ScrollView>
     </View>

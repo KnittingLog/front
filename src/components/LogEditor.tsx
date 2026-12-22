@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Image, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Image, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 
 import { LogInput } from '../store/AppStore';
 import { colors, fonts } from '../theme';
@@ -9,6 +9,7 @@ import { clockTime, duration, fullDate, parseDateTime, toDateInput, toTimeInput 
 import { pickImage } from './ProjectSheets';
 import { Button, Sheet } from './ui';
 import { showAlert } from '../utils/alert';
+import { Text, TextInput } from './Text';
 
 export type EditorMode =
   | { kind: 'timer'; startedAt: number; durationSec: number }

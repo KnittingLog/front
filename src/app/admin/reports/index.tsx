@@ -1,6 +1,6 @@
 import { router, useFocusEffect } from 'expo-router';
 import { useCallback, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ApiError, server } from '../../../api';
@@ -9,6 +9,7 @@ import { ReportStatusBadge, reasonLabel, reporterLabel, targetLabel } from '../.
 import { EmptyState, IconButton, Segmented } from '../../../components/ui';
 import { colors, shadow } from '../../../theme';
 import { fullDate, clockTime } from '../../../utils/format';
+import { Text } from '../../../components/Text';
 
 type Filter = dto.ReportStatus | 'all';
 
@@ -76,7 +77,7 @@ export default function AdminReportsScreen() {
         {reports === null ? (
           <ActivityIndicator style={{ marginTop: 40 }} color={colors.primary} />
         ) : reports.length === 0 ? (
-          !error && <EmptyState emoji="🧺" title="해당하는 신고가 없어요" />
+          !error && <EmptyState title="해당하는 신고가 없어요" />
         ) : (
           reports.map((r) => (
             <Pressable

@@ -1,12 +1,13 @@
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, Text, View } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 
 import { AuthField, AuthLayout, RecoveryCodeView } from '../components/AuthForm';
 import { Button } from '../components/ui';
 import { useStore } from '../store/AppStore';
 import { colors } from '../theme';
 import { PASSWORD_MIN, normalizeId, passwordError } from '../utils/validate';
+import { Text } from '../components/Text';
 
 /** 비밀번호 찾기: 가입 때 받은 복구 코드로 새 비밀번호를 정한다 */
 export default function RecoverScreen() {

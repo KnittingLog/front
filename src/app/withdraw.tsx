@@ -1,13 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { router } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Chip, IconButton } from '../components/ui';
 import { membersOf, useStore } from '../store/AppStore';
 import { colors, shadow } from '../theme';
 import { showAlert } from '../utils/alert';
+import { Text } from '../components/Text';
 
 /** 탈퇴하면 서버에서 일어나는 일 (back: AccountProvider.withdraw, requirements.md "탈퇴와 보존") */
 const CONSEQUENCES = [

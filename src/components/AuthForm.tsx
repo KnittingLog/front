@@ -1,19 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import {
-  KeyboardAvoidingView,
-  Platform,
-  Pressable,
-  ScrollView,
-  StyleSheet,
-  Text,
-  TextInput,
-  TextInputProps,
-  View,
-} from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, TextInputProps, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { colors, fonts } from '../theme';
+import { Text, TextInput } from './Text';
 
 /** 로그인/회원가입 공통 레이아웃 */
 export function AuthLayout({ subtitle, children }: { subtitle: string; children: React.ReactNode }) {
@@ -24,7 +15,9 @@ export function AuthLayout({ subtitle, children }: { subtitle: string; children:
         contentContainerStyle={[styles.container, { paddingTop: insets.top + 56, paddingBottom: insets.bottom + 32 }]}
         keyboardShouldPersistTaps="handled"
       >
-        <Text style={styles.logo}>🧶</Text>
+        <View style={styles.logo}>
+          <Text style={styles.logoText}>뜨</Text>
+        </View>
         <Text style={styles.title}>뜨개로그</Text>
         <Text style={styles.subtitle}>{subtitle}</Text>
         {children}
@@ -66,16 +59,14 @@ export function AuthField({
 
 const styles = StyleSheet.create({
   container: { paddingHorizontal: 24 },
-  logo: { fontSize: 48, textAlign: 'center' },
-  title: { fontSize: 32, fontWeight: '700', color: colors.text, fontFamily: fonts.serif, textAlign: 'center', marginTop: 8 },
+  logo: { width: 48, height: 48, borderRadius: 14, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
+  logoText: { color: '#fff', fontSize: 22, fontWeight: '700' },
+  title: { fontSize: 30, fontWeight: '700', color: colors.text, marginTop: 20, letterSpacing: -0.5 },
   subtitle: {
     fontSize: 13,
     color: colors.textSub,
-    fontFamily: fonts.mono,
-    textAlign: 'center',
-    marginTop: 8,
-    marginBottom: 36,
-    letterSpacing: 1,
+    marginTop: 6,
+    marginBottom: 32,
   },
   label: { fontSize: 13, fontWeight: '700', color: colors.textSub, marginBottom: 6 },
   inputWrap: {
