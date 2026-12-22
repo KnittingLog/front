@@ -13,6 +13,10 @@ npm run web        # 브라우저
 npm run typecheck
 ```
 
+## 출시
+
+스토어 빌드와 제출 절차는 [docs/release.md](docs/release.md), 스토어 등록 정보 초안은 [docs/store-listing.md](docs/store-listing.md)에 있습니다.
+
 ## 백엔드 연결
 
 앱의 모든 데이터는 백엔드([KnittingLog/back](https://github.com/KnittingLog/back)) REST API(`/api/v1`)에서 가져옵니다. 백엔드를 먼저 띄운 뒤 앱을 실행하세요.
