@@ -4,11 +4,11 @@ import { useCallback, useEffect, useMemo, useState } from 'react';
 import { BackHandler, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { Avatar, Button, Chip, EmptyState, IconButton, Segmented, monoText } from '../components/ui';
+import { Avatar, Button, Chip, EmptyState, IconButton, monoText } from '../components/ui';
 import { server } from '../api';
 import { useStore } from '../store/AppStore';
 import { colors, fonts, shadow } from '../theme';
-import { ProfileVisibility, User } from '../types';
+import { User } from '../types';
 import { showAlert } from '../utils/alert';
 import { hoursMinutes } from '../utils/format';
 import { ID_RE, ID_RULE, normalizeId } from '../utils/validate';
@@ -218,25 +218,11 @@ export default function MyPageScreen() {
           ) : (
             <Text style={styles.bio}>{me.bio || '아직 소개가 없어요.'}</Text>
           )}
-
-          <View style={styles.divider} />
-          <Text style={styles.rowTitle}>프로필 공개 범위</Text>
-          <Text style={[styles.rowDesc, { marginBottom: 10 }]}>{visibilityDesc[me.visibility]}</Text>
-          <Segmented<ProfileVisibility>
-            value={me.visibility}
-            onChange={actions.setVisibility}
-            options={[
-              { value: 'public', label: '전체 공개' },
-              { value: 'friends', label: '친구 공개' },
-              { value: 'private', label: '비공개' },
-            ]}
-          />
         </View>
 
         {/* 메뉴 */}
         <View style={[styles.card, { paddingVertical: 4 }]}>
           <MenuRow icon="albums-outline" label="내 기록 모아보기" onPress={() => router.push('/logs')} />
-          <MenuRow icon="person-circle-outline" label="내 프로필 미리보기" onPress={() => router.push(`/user/${state.meId}`)} />
           <MenuRow
             icon="ban-outline"
             label={`차단한 사용자 ${state.blockedIds.length}`}
@@ -363,12 +349,6 @@ export default function MyPageScreen() {
     </View>
   );
 }
-
-const visibilityDesc: Record<ProfileVisibility, string> = {
-  public: '누구나 내 프로필에서 모든 기록을 볼 수 있어요.',
-  friends: '친구만 내 프로필에서 기록을 볼 수 있어요.',
-  private: '다른 사람은 내 프로필에서 기록을 볼 수 없어요.',
-};
 
 function MenuRow({
   icon,

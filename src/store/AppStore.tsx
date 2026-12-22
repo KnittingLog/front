@@ -14,7 +14,6 @@ import {
   KnitLog,
   Membership,
   MemberStatus,
-  ProfileVisibility,
   Project,
   ProjectInvite,
   RawState,
@@ -117,7 +116,6 @@ const toUser = (u: dto.User): User => ({
   handle: u.handle,
   bio: u.biography ?? '',
   color: colorOf(u.id),
-  visibility: u.visibility,
 });
 
 const toProject = (p: dto.Project, prev?: Project): Project => ({
@@ -216,7 +214,7 @@ function putAuthors(list: { author_id: string; author_name: string }[]) {
       ...Object.fromEntries(
         unknown.map((a) => [
           a.author_id,
-          { id: a.author_id, name: a.author_name, handle: '', bio: '', color: colorOf(a.author_id), visibility: 'private' as const },
+          { id: a.author_id, name: a.author_name, handle: '', bio: '', color: colorOf(a.author_id) },
         ]),
       ),
       ...s.users,
@@ -1093,7 +1091,6 @@ const actions = {
 
   // ── 프로필 ──
   updateBio: act(async (bio: string) => putUsers([await server.updateMe({ biography: bio || null })])),
-  setVisibility: act(async (visibility: ProfileVisibility) => putUsers([await server.updateMe({ visibility })])),
   /** 계정 ID 변경. 성공하면 null, 실패하면 에러 메시지 */
   updateHandle: async (handle: string): Promise<string | null> => {
     try {
@@ -1273,4 +1270,3 @@ export function canViewProfileLogs(state: AppState, userId: string) {
   return userId === state.meId || !!state.profiles[userId]?.canViewLogs;
 }
 
-export const visibilityLabels = { public: '전체 공개', friends: '친구 공개', private: '비공개' } as const;
