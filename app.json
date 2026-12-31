@@ -54,6 +54,13 @@
     "scheme": "knittinglog",
     "experiments": {
       "typedRoutes": true
-    }
+    },
+    "extra": {
+      "router": {},
+      "eas": {
+        "projectId": "3da1070e-3a87-452e-ac5c-649435019324"
+      }
+    },
+    "owner": "marchfirst01"
   }
 }

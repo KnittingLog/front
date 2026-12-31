@@ -20,7 +20,7 @@
 ```bash
 npm install -g eas-cli      # 또는 매번 npx eas-cli
 eas login
-eas init                    # Expo 프로젝트를 만들고 app.json에 projectId를 적는다 → 커밋
+eas init                    # Expo 프로젝트를 만들고 app.json에 projectId를 적는다 → 커밋 (2026-12-31 완료: owner marchfirst01)
 ```
 
 ## 2. 서버 주소 넣기
